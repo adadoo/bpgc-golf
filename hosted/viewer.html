@@ -48,7 +48,7 @@ async function state(){
     if (s.captcha !== captcha) { captcha = s.captcha; $('wrap').classList.toggle('cap', captcha);
       $('hint').textContent = captcha ? 'Type the 5 letters (case matters). They are sent automatically.' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
-    if (captcha && sentAt && Date.now() - sentAt > 3000) {   // still up after a try: wrong letters, go again
+    if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
       sentAt = 0; $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.join('\n');
@@ -62,5 +62,5 @@ $('txt').addEventListener('input', () => { if (captcha && $('txt').value.length 
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => post({t:'key', k:b.dataset.k}));
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => post({t:'scroll', dy:+b.dataset.s}));
 document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post({t:b.dataset.a}));
-setInterval(shot, 700); setInterval(state, 1000); shot(); state();
+setInterval(shot, 400); setInterval(state, 400); shot(); state();
 </script></body></html>
