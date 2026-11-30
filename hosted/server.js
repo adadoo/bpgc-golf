@@ -62,7 +62,7 @@ function bookingSource() {
 
 // ---------- WhatsApp (CallMeBot) ----------
 async function whatsapp(text) {
-  if (!process.env.WA_PHONE || !process.env.WA_APIKEY) return note('WhatsApp not set up (WA_PHONE / WA_APIKEY).');
+  if (!process.env.WA_PHONE || !process.env.WA_APIKEY) return;   // WhatsApp dropped; stay quiet
   const q = new URLSearchParams({ phone: process.env.WA_PHONE, text, apikey: process.env.WA_APIKEY });
   try { const r = await fetch(`https://api.callmebot.com/whatsapp.php?${q}`); note(`WhatsApp sent (${r.status}).`); }
   catch (e) { note(`WhatsApp failed: ${e.message}`); }
@@ -73,7 +73,7 @@ const linkUrl = () => `${process.env.RENDER_EXTERNAL_URL || ''}/b/${tokenFor(ist
 const logs = [];
 const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 60) logs.shift(); console.log(s); };
 let clip = null;
-let browser, page, armedOn = null, running = false, lastInput = 0, busy = false;
+let browser, page, armedOn = null, running = false, lastInput = 0, busy = false, wanted = null;
 // armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
 async function startBrowser() {
@@ -129,6 +129,11 @@ async function doLogin() {
   return ok;
 }
 
+// Start a booking as soon as the browser is free (a tap during the 8:15 sign-in waits for it).
+async function armSoon(reason, golfDate) {
+  for (let i = 0; i < 120 && (busy || !page); i++) await new Promise(r => setTimeout(r, 500));
+  if (wanted === golfDate) return arm(reason, golfDate);
+}
 async function arm(reason, golfDate) {
   if (busy) return; busy = true;
   try {
@@ -186,7 +191,7 @@ setInterval(async () => {
     sent.link = t.date;
     whatsapp(`BPGC booking: your link for today. Keep it open; at 8:30 PM IST type the CAPTCHA there.\n${linkUrl()}`);
   }
-  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) return arm('8:16 PM IST');
+  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) { wanted = null; return arm('8:16 PM IST'); }
   if (running && sent.captcha !== t.date && await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false)) {
     sent.captcha = t.date;
     whatsapp(`CAPTCHA IS UP. Type it now: ${linkUrl()}`);
@@ -221,8 +226,11 @@ async function act(a) {
       if (!box) return page.keyboard.type(String(a.s || ''), { delay: 20 });
       await box.click({ clickCount: 3 }).catch(() => {});
       await page.keyboard.press('Backspace');
-      return page.keyboard.type(String(a.s || ''), { delay: 30 });
+      await page.keyboard.type(String(a.s || ''), { delay: 30 });
+      // The player typed it: from now on this booking may go ahead.
+      return page.evaluate(() => { window.__golfTyped = true; if (window.__golfConfirm) setTimeout(window.__golfConfirm, 300); });
     }
+    case 'confirm': return page.evaluate(() => { window.__golfTyped = true; if (window.__golfConfirm) window.__golfConfirm(); });
     case 'home': return page.goto(SITE, { waitUntil: 'domcontentloaded' });
     case 'tee': return page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded' });
     case 'mine': return page.goto(`${SITE}/my-tee-booking`, { waitUntil: 'domcontentloaded' });
@@ -242,8 +250,8 @@ const barText = g => `<b>Golf ${fmtDay(noonIST(g), { weekday: 'short', day: 'num
 const golfOf = date => new Date(noonIST(date) + 7 * 864e5).toISOString().slice(0, 10);   // evening date -> golf date
 const target = g => `<b style="font-size:20px">Golf on ${fmtDay(noonIST(g))}</b><br>Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
 const shell = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
-<style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
-a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.green a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.red a{background:#c0392b;color:#fff;border-color:#c0392b}
+<style>body{font:19px/1.4 system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
+a{color:inherit}ul{list-style:none;padding:0}li a,li span{display:block;padding:16px;margin:10px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.green a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.red a,li.red span{background:#c0392b;color:#fff;border:1px solid #c0392b;border-radius:10px}
 .ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}.info{background:#1f8f3a22;border:1px solid #1f8f3a;padding:14px;border-radius:10px}</style>
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${HAS_LOGIN ? '' : nudge()}${body}`;
 // Shown while this player's club login is not saved in Render yet.
@@ -258,11 +266,11 @@ async function weekPage(res) {
   const days = [7, 6, 5, 4, 3, 2, 1].map(k => new Date(base + k * 864e5).toISOString().slice(0, 10));
   const rows = days.map((g, i) => {
     const head = `<b style="font-size:20px">Golf ${fmtDay(noonIST(g), short)}</b>`;
-    if (new Date(noonIST(g)).getUTCDay() === 1) return `<li class="red"><span>${head}<br><small>course closed</small></span></li>`;
+    if (new Date(noonIST(g)).getUTCDay() === 1) return `<li class="red"><span>${head}<br><small>Course closed (Monday)</small></span></li>`;
     if (i === 0 && now.mins < 20 * 60 + 30) return `<li class="red"><a href="/d/${g}">${head}<br><small>Slots open tonight at 8:30 PM IST.</small></a></li>`;
     return `<li class="green"><a href="/d/${g}">${head}<br><small>Tap to book.</small></a></li>`;
   }).join('');
-  return send(res, 200, shell('BPGC week', `<p class="info">Green: tap to book. Red: not open yet, or course closed. Each booking tries <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. New day opens 8:30 PM IST (it is ${nowText()} IST now).</p><ul>${rows}</ul><p><small>After tapping, the booking screen can take a minute to appear if the browser was asleep.</small></p>`), 'text/html; charset=utf-8');
+  return send(res, 200, shell('BPGC week', `<p class="info">Tap a <b>green</b> day to book it. You'll get <b>Session 3</b> (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist, 18 holes with ${partners}.</p><ul>${rows}</ul><p><small>It is ${nowText()} IST. Each new day opens at 8:30 PM IST.</small></p>`), 'text/html; charset=utf-8');
 }
 
 async function dayPage(res, g) {
@@ -276,7 +284,8 @@ async function dayPage(res, g) {
     if (isOpen()) return go();                     // 8:15-8:30: the 8:16 auto-start handles tonight's 7th day
     return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
   }
-  if (running !== g) arm(`day ${g}`, g);           // opens the session; the CAPTCHA appears on the next screen
+  wanted = g;
+  if (running !== g) armSoon(`day ${g}`, g);       // opens the session; the CAPTCHA appears on the next screen
   return go();
 }
 
@@ -299,10 +308,11 @@ http.createServer(async (req, res) => {
   const dm = u.pathname.match(/^\/d\/(\d{4}-\d{2}-\d{2})$/);
   if (dm) return dayPage(res, dm[1]);
   const m = u.pathname.match(/^\/b\/([0-9a-zA-Z]+)(\/[a-z.]+)?$/);
-  if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
+  if (m && !okToken(m[1])) { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end(); }
+  if (!m) return send(res, 404, 'Not found');
   const sub = m[2] || '/';
   try {
-    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', barText(typeof running === 'string' ? running : golfOf(istParts().date))), 'text/html; charset=utf-8');
+    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', barText(wanted || (typeof running === 'string' ? running : golfOf(istParts().date)))), 'text/html; charset=utf-8');
     if (!page) return send(res, 503, 'Browser starting');
     if (sub === '/shot.jpg') {
       // While the CAPTCHA is up, send only its dialog, so it fills the phone screen.
@@ -329,7 +339,7 @@ http.createServer(async (req, res) => {
         lastViewerLogin = Date.now();
         login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
       }
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, logs: logs.slice(-8) }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, logs: logs.slice(-8) }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
