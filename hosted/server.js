@@ -102,8 +102,9 @@ async function startBrowser() {
     running = false;
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
-  if (await onLoginPage() && !(await login())) note('Browser ready. Sign in with Remember Me ticked.');
-  else note('Browser ready.');
+  // No sign-in here: signing in can log out the player's own phone, so it happens only
+  // at 8:15 PM IST, or when a booking is actually started (a tapped day).
+  note('Browser ready.');
 }
 
 const onLoginPage = async () => {
@@ -197,9 +198,8 @@ setInterval(async () => {
   const t = istParts();
   if (t.mins >= WINDOW[0] && t.mins < WINDOW[1]) return;      // never disturb the race
   if (Date.now() - lastInput < 5 * 60e3 || running) return;    // someone is using it
-  if (await onLoginPage()) { await login(); return; }
+  if (await onLoginPage()) return;                         // never sign in just to keep warm
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-  if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
 }, 10 * 60e3);
 // Keep the free Render instance awake from 7:55 to 8:50 PM IST (booking retries run to about 8:47) (it sleeps after 15 idle minutes).
 // Outside that window it may sleep, which keeps three players inside Render's free hours.
