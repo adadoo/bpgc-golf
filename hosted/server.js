@@ -206,6 +206,8 @@ function weekPage(res) {
     const now = istParts(), base = Date.parse(`${now.date}T12:00:00+05:30`);
     const fmt = (ms, o) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
     const open = now.mins >= 20 * 60 + 15 && now.mins < 20 * 60 + 45;
+    // During the booking window go straight to today's browser; otherwise show the week.
+    if (open) { res.writeHead(302, { Location: `/b/${tokenFor(now.date)}`, 'Cache-Control': 'no-store' }); return res.end(); }
     const banner = open ? '' : `<p class="ban">${now.mins < 20 * 60 + 15 ? 'Come back here after 8:15 PM IST' : "Today's booking is over. Come back tomorrow after 8:15 PM IST"} (it is ${new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })} IST now).</p>`;
     const rows = [...Array(7)].map((_, i) => {
       const ms = base + i * 864e5, date = new Date(ms).toISOString().slice(0, 10), play = ms + 7 * 864e5;
