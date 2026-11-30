@@ -201,28 +201,39 @@ async function act(a) {
   }
 }
 
-function weekPage(res) {
-    // Secret static link (no password): a week of day links. Each link only works on its own day (IST).
-    const now = istParts(), base = Date.parse(`${now.date}T12:00:00+05:30`);
-    const fmt = (ms, o) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
-    const open = now.mins >= 20 * 60 + 15 && now.mins < 20 * 60 + 45;
-    // During the booking window go straight to today's browser; otherwise show the week.
-    const closedTonight = new Date(base + 7 * 864e5).getUTCDay() === 1;
-    if (open && !closedTonight) { res.writeHead(302, { Location: `/b/${tokenFor(now.date)}`, 'Cache-Control': 'no-store' }); return res.end(); }
-    const banner = open ? '' : `<p class="ban">${now.mins < 20 * 60 + 15 ? 'Come back here after 8:15 PM IST' : "Today's booking is over. Come back tomorrow after 8:15 PM IST"} (it is ${new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })} IST now).</p>`;
-    const rows = [...Array(7)].map((_, i) => {
-      const ms = base + i * 864e5, date = new Date(ms).toISOString().slice(0, 10), play = ms + 7 * 864e5;
-      const closed = new Date(play).getUTCDay() === 1;
-      const label = `<b>${fmt(ms, { weekday: 'short', day: 'numeric', month: 'short' })}</b>, 8:30 PM IST: books ${fmt(play, { weekday: 'short', day: 'numeric', month: 'short' })}`;
-      if (closed) return `<li class="off">${label} <i>(course closed Mondays)</i></li>`;
-      if (i === 0 && open) return `<li class="on"><a href="/b/${tokenFor(date)}">${label}</a> &larr; today</li>`;
-      return `<li class="off">${label} <i>(${i === 0 ? 'opens 8:15 PM IST' : 'link opens that day'})</i></li>`;
-    }).join('');
-    return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>BPGC week</title>
+// ---------- public pages (no password, by request) ----------
+const OPEN_FROM = 20 * 60 + 15, OPEN_TO = 20 * 60 + 35;    // /today opens the CAPTCHA screen 8:15-8:35 PM IST
+const fmtDay = (ms, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
+const noonIST = date => Date.parse(`${date}T12:00:00+05:30`);
+const nowText = () => new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
+const isOpen = () => { const m = istParts().mins; return m >= OPEN_FROM && m < OPEN_TO; };
+const playClosed = date => new Date(noonIST(date) + 7 * 864e5).getUTCDay() === 1;   // Mondays: course closed
+const target = date => `On ${fmtDay(noonIST(date))} at 8:30 PM IST this books <b>${fmtDay(noonIST(date) + 7 * 864e5)}</b>: Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
+const shell = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
-ul{list-style:none;padding:0}li{padding:12px;margin:8px 0;border-radius:10px;border:1px solid #9aa4}li.on{background:#1f8f3a}li.on a{color:#fff;text-decoration:none;display:block}li.off{opacity:.6}.ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}</style>
-<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${banner}<p>Session 3 first, else Session 2, else Session 2 waitlist. 18 holes with ${partners}.</p><ul>${rows}</ul>
-<p><small>Signs in at 8:15 PM IST. Open today's link by 8:28 and type the CAPTCHA when it turns red at 8:30.</small></p>`, 'text/html; charset=utf-8');
+a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.today a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.off{padding:14px;opacity:.55}
+.ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}.info{background:#1f8f3a22;border:1px solid #1f8f3a;padding:14px;border-radius:10px}</style>
+<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
+
+function weekPage(res) {
+  const now = istParts(), base = noonIST(now.date);
+  const rows = [...Array(7)].map((_, i) => {
+    const date = new Date(base + i * 864e5).toISOString().slice(0, 10);
+    const label = `<b>${fmtDay(noonIST(date), { weekday: 'short', day: 'numeric', month: 'short' })}</b> 8:30 PM IST &rarr; books ${fmtDay(noonIST(date) + 7 * 864e5, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+    if (playClosed(date)) return `<li class="off">${label} (course closed)</li>`;
+    return `<li class="${i === 0 ? 'today' : ''}"><a href="/d/${date}">${label}${i === 0 ? ' (today)' : ''}</a></li>`;
+  }).join('');
+  const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
+  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each evening at 8:30 PM IST this books the day one week later: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Tap a day for details.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
+}
+
+function dayPage(res, date) {
+  const now = istParts();
+  if (date === now.date && isOpen() && !playClosed(date)) { res.writeHead(302, { Location: `/b/${tokenFor(date)}`, 'Cache-Control': 'no-store' }); return res.end(); }
+  const when = date === now.date
+    ? (now.mins < OPEN_FROM ? `Come back to this link today after 8:15 PM IST (it is ${nowText()} IST now).` : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST.")
+    : `Come back to this link on ${fmtDay(noonIST(date))} after 8:15 PM IST. The CAPTCHA screen opens then.`;
+  return send(res, 200, shell('BPGC booking', `<p class="info">${target(date)}</p><p class="ban">${when}</p><p><a href="/">&larr; All days</a></p>`), 'text/html; charset=utf-8');
 }
 
 const viewer = fs.readFileSync(new URL('./viewer.html', import.meta.url), 'utf8');
@@ -234,33 +245,18 @@ const send = (res, code, body, type = 'text/plain') => {
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
-  if (u.pathname === `/i/${indexKey()}`) return weekPage(res);
-  if (u.pathname === '/' || u.pathname === '/today') {
-    // Fixed bookmarkable page (password-protected) that shows today's fresh link.
-    // Password-only sign-in form; remembered for 60 days with a cookie.
-    const pw = PAGE_PASSWORD || '';
-    const good = crypto.createHmac('sha256', pw + (process.env.LINK_SECRET || '')).update('page').digest('hex').slice(0, 32);
-    const cookie = (req.headers.cookie || '').match(/(?:^|; )bpgc=([0-9a-f]+)/)?.[1];
-    if (!pw || cookie !== good) {
-      let given = '';
-      if (req.method === 'POST') { for await (const c of req) given += c; given = new URLSearchParams(given).get('pw') || ''; }
-      if (pw && given.length === pw.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(pw))) {
-        res.writeHead(303, { Location: '/today', 'Set-Cookie': `bpgc=${good}; Max-Age=5184000; Path=/; HttpOnly; Secure; SameSite=Lax` });
-        return res.end();
-      }
-      return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>BPGC today</title>
-<style>body{font:17px system-ui,sans-serif;max-width:400px;margin:0 auto;padding:32px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
-input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #9aa;margin-top:10px}button{background:#1f8f3a;color:#fff;border:0;font-weight:700}</style>
-<h2>BPGC tee booking</h2>${given ? '<p style="color:#c0392b">Wrong password. Try again.</p>' : ''}
-<form method="post"><input type="password" name="pw" placeholder="Page password" autocomplete="current-password" autofocus><button>Open</button></form>`, 'text/html; charset=utf-8');
-    }
+  if (u.pathname === '/' || u.pathname === '/today' || u.pathname.startsWith('/i/')) {
+    const t = istParts();
+    if (isOpen() && !playClosed(t.date)) return dayPage(res, t.date);   // 8:15-8:35: straight to the CAPTCHA screen
     return weekPage(res);
   }
+  const dm = u.pathname.match(/^\/d\/(\d{4}-\d{2}-\d{2})$/);
+  if (dm) return dayPage(res, dm[1]);
   const m = u.pathname.match(/^\/b\/([0-9a-zA-Z]+)(\/[a-z.]+)?$/);
   if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
   const sub = m[2] || '/';
   try {
-    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H), 'text/html; charset=utf-8');
+    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', target(istParts().date)), 'text/html; charset=utf-8');
     if (!page) return send(res, 503, 'Browser starting');
     if (sub === '/shot.jpg') return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 55 }), 'image/jpeg');
     if (sub === '/state') {

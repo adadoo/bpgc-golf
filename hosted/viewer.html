@@ -16,9 +16,11 @@ input{flex:1;min-width:0;font:600 22px ui-monospace,monospace;padding:10px;borde
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cap input{border-color:var(--warn)}.cap #hint{color:var(--warn);font-weight:700}
+#target{background:#1f8f3a22;border:1px solid var(--accent);padding:10px;border-radius:8px;margin:0 0 8px;font-size:14px}
 #hint{font-size:13px;margin-top:6px}#log{font:12px ui-monospace,monospace;white-space:pre-wrap;margin-top:8px;opacity:.85}
 </style></head><body><div class="wrap" id="wrap">
 <div class="top"><span class="clock" id="clock">--:--:--</span><span class="pill" id="armed">waiting</span></div>
+<p id="target">__TARGET__</p>
 <img id="screen" alt="Club website">
 <div class="row"><input id="txt" placeholder="Type here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="main" id="send">Send</button></div>
 <div id="hint">Tap the screen to click. Type in the box and press Send.</div>
