@@ -36,6 +36,10 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 const base = location.pathname.replace(/\/$/, '');
 const $ = id => document.getElementById(id);
 let captcha = false, busy = false, clip = null, sentAt = 0;
+// Keep the page at the top (CAPTCHA picture in view); focusing the box must not scroll down.
+const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.scrollTo(0, 0);
 const post = a => fetch(base + '/act', {method:'POST', body: JSON.stringify(a)}).then(() => setTimeout(shot, 150));
 function shot(){ if (busy) return; busy = true; const i = new Image(); i.onload = () => { $('screen').src = i.src; busy = false; }; i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now(); }
 async function state(){
@@ -43,9 +47,9 @@ async function state(){
     $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
     if (s.captcha !== captcha) { captcha = s.captcha; $('wrap').classList.toggle('cap', captcha);
       $('hint').textContent = captcha ? 'Type the 5 letters (case matters). They are sent automatically.' : 'Waiting for the CAPTCHA...';
-      if (captcha) { $('txt').value=''; $('txt').focus(); if (navigator.vibrate) navigator.vibrate(300); } }
+      if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 3000) {   // still up after a try: wrong letters, go again
-      sentAt = 0; $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; $('txt').focus(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      sentAt = 0; $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.join('\n');
   } catch {}
