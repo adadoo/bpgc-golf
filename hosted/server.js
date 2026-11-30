@@ -214,17 +214,20 @@ http.createServer(async (req, res) => {
     // Secret static link (no password): a week of day links. Each link only works on its own day (IST).
     const now = istParts(), base = Date.parse(`${now.date}T12:00:00+05:30`);
     const fmt = (ms, o) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
+    const open = now.mins >= 20 * 60 + 15 && now.mins < 20 * 60 + 45;
+    const banner = open ? '' : `<p class="ban">${now.mins < 20 * 60 + 15 ? 'Come back here after 8:15 PM IST' : "Today's booking is over. Come back tomorrow after 8:15 PM IST"} (it is ${now.time.slice(0, 5)} IST now).</p>`;
     const rows = [...Array(7)].map((_, i) => {
       const ms = base + i * 864e5, date = new Date(ms).toISOString().slice(0, 10), play = ms + 7 * 864e5;
       const closed = new Date(play).getUTCDay() === 1;
       const label = `<b>${fmt(ms, { weekday: 'short', day: 'numeric', month: 'short' })}</b>, 8:30 PM IST: books ${fmt(play, { weekday: 'short', day: 'numeric', month: 'short' })}`;
       if (closed) return `<li class="off">${label} <i>(course closed Mondays)</i></li>`;
-      return i === 0 ? `<li class="on"><a href="/b/${tokenFor(date)}">${label}</a> &larr; today</li>` : `<li class="off">${label} <i>(link opens that day)</i></li>`;
+      if (i === 0 && open) return `<li class="on"><a href="/b/${tokenFor(date)}">${label}</a> &larr; today</li>`;
+      return `<li class="off">${label} <i>(${i === 0 ? 'opens 8:15 PM IST' : 'link opens that day'})</i></li>`;
     }).join('');
     return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>BPGC week</title>
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
-ul{list-style:none;padding:0}li{padding:12px;margin:8px 0;border-radius:10px;border:1px solid #9aa4}li.on{background:#1f8f3a}li.on a{color:#fff;text-decoration:none;display:block}li.off{opacity:.6}</style>
-<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2><p>Session 3 first, else Session 2, else Session 2 waitlist. 18 holes with ${partners}.</p><ul>${rows}</ul>
+ul{list-style:none;padding:0}li{padding:12px;margin:8px 0;border-radius:10px;border:1px solid #9aa4}li.on{background:#1f8f3a}li.on a{color:#fff;text-decoration:none;display:block}li.off{opacity:.6}.ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}</style>
+<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${banner}<p>Session 3 first, else Session 2, else Session 2 waitlist. 18 holes with ${partners}.</p><ul>${rows}</ul>
 <p><small>Signs in at 8:15 PM IST. Open today's link by 8:28 and type the CAPTCHA when it turns red at 8:30. Keep this page's address private: it works without a password.</small></p>`, 'text/html; charset=utf-8');
   }
   if (u.pathname === '/' || u.pathname === '/today') {
