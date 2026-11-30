@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        host: [bpgc-golf-browser, bpgc-golf-janardan, bpgc-golf-shammy]
+        host: [bpgc-golf-sham, bpgc-golf-janardan, bpgc-golf-shammy]
     steps:
       - run: |
           for i in 1 2 3 4 5 6; do
