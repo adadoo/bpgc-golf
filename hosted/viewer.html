@@ -35,7 +35,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 <script>
 const base = location.pathname.replace(/\/$/, '');
 const $ = id => document.getElementById(id);
-let captcha = false, busy = false, clip = null;
+let captcha = false, busy = false, clip = null, sentAt = 0;
 const post = a => fetch(base + '/act', {method:'POST', body: JSON.stringify(a)}).then(() => setTimeout(shot, 150));
 function shot(){ if (busy) return; busy = true; const i = new Image(); i.onload = () => { $('screen').src = i.src; busy = false; }; i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now(); }
 async function state(){
@@ -44,12 +44,15 @@ async function state(){
     if (s.captcha !== captcha) { captcha = s.captcha; $('wrap').classList.toggle('cap', captcha);
       $('hint').textContent = captcha ? 'Type the 5 letters (case matters). They are sent automatically.' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; $('txt').focus(); if (navigator.vibrate) navigator.vibrate(300); } }
+    if (captcha && sentAt && Date.now() - sentAt > 3000) {   // still up after a try: wrong letters, go again
+      sentAt = 0; $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; $('txt').focus(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
     $('log').textContent = s.logs.join('\n');
   } catch {}
 }
 $('screen').addEventListener('click', e => { const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
-const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; };
+const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) sentAt = Date.now(); };
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 $('txt').addEventListener('input', () => { if (captcha && $('txt').value.length === 5) sendTxt(); });
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => post({t:'key', k:b.dataset.k}));
