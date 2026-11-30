@@ -1,12 +1,11 @@
 # Wakes the hosted booking browsers before the 8:15 PM IST sign-in.
-# GitHub's schedule can run 10+ minutes late, so it starts at 7:40 and pings several times.
+# GitHub's schedule can run 10+ minutes late, so it starts at 7:55 and pings several times.
 # Once awake, each server keeps itself awake until 8:50 PM IST. No secrets here.
 name: wake-booking-browsers
 on:
   schedule:
-    - cron: '10 14 * * *'   # 7:40 PM IST
-    - cron: '18 14 * * *'   # 7:48 PM IST
-    - cron: '26 14 * * *'   # 7:56 PM IST
+    - cron: '25 14 * * *'   # 7:55 PM IST
+    - cron: '30 14 * * *'   # 8:00 PM IST
     - cron: '33 14 * * *'   # 8:03 PM IST
     - cron: '37 14 * * *'   # 8:07 PM IST
     - cron: '41 14 * * *'   # 8:11 PM IST
