@@ -82,7 +82,7 @@ async function startBrowser() {
   });
   browser.on('disconnected', () => { note('Browser closed. Restarting.'); setTimeout(startBrowser, 2000); });
   const ctx = await browser.newContext({
-    viewport: { width: W, height: H }, timezoneId: 'Asia/Kolkata', locale: 'en-IN',
+    viewport: { width: W, height: H }, deviceScaleFactor: 2, timezoneId: 'Asia/Kolkata', locale: 'en-IN',
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
   });
   page = await ctx.newPage();
@@ -300,13 +300,17 @@ http.createServer(async (req, res) => {
       clip = await page.evaluate(() => {
         const c = document.getElementById('txtCaptcha');
         if (!c || !(c.offsetWidth || c.offsetHeight)) return null;
-        const box = c.closest('.modal-content') || c.closest('.modal-dialog') || c.parentElement;
+        const modal = c.closest('.modal-content') || c.closest('.modal-dialog') || document.body;
+        // Prefer just the CAPTCHA picture (and its refresh button), so it shows as large as possible.
+        const pic = [...modal.querySelectorAll('img,canvas')].find(e => /captcha/i.test(e.id + e.className + (e.src || '')) && e.offsetWidth)
+          || [...modal.querySelectorAll('img,canvas')].find(e => e.offsetWidth > 60 && e.offsetHeight > 20);
+        const box = pic ? (pic.parentElement.offsetWidth < 500 ? pic.parentElement : pic) : modal;
         box.scrollIntoView({ block: 'center' });
         const r = box.getBoundingClientRect();
         const x = Math.max(0, r.left), y = Math.max(0, r.top);
-        return { x, y, width: Math.min(innerWidth, r.right) - x, height: Math.min(innerHeight, r.bottom) - y };
+        return { x: Math.max(0, x - 6), y: Math.max(0, y - 6), width: Math.min(innerWidth, r.right + 6) - Math.max(0, x - 6), height: Math.min(innerHeight, r.bottom + 6) - Math.max(0, y - 6) };
       }).catch(() => null);
-      if (clip && (clip.width < 50 || clip.height < 50)) clip = null;
+      if (clip && (clip.width < 40 || clip.height < 20)) clip = null;
       return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) }), 'image/jpeg');
     }
     if (sub === '/state') {
