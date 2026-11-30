@@ -71,6 +71,7 @@ const linkUrl = () => `${process.env.RENDER_EXTERNAL_URL || ''}/b/${tokenFor(ist
 // ---------- browser ----------
 const logs = [];
 const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 60) logs.shift(); console.log(s); };
+let clip = null;
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false;
 // armedOn: IST date the 8:27 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
@@ -236,6 +237,7 @@ const noonIST = date => Date.parse(`${date}T12:00:00+05:30`);
 const nowText = () => new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
 const isOpen = () => { const m = istParts().mins; return m >= OPEN_FROM && m < OPEN_TO; };
 const playClosed = date => new Date(noonIST(date) + 7 * 864e5).getUTCDay() === 1;   // Mondays: course closed
+const barText = g => `<b>Golf ${fmtDay(noonIST(g), { weekday: 'short', day: 'numeric', month: 'short' })}</b> &middot; Session 3, else 2, else 2 waitlist &middot; with ${partners}`;
 const golfOf = date => new Date(noonIST(date) + 7 * 864e5).toISOString().slice(0, 10);   // evening date -> golf date
 const target = g => `<b style="font-size:20px">Golf on ${fmtDay(noonIST(g))}</b><br>Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
 const shell = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
@@ -291,12 +293,25 @@ http.createServer(async (req, res) => {
   if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
   const sub = m[2] || '/';
   try {
-    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', target(typeof running === 'string' ? running : golfOf(istParts().date))), 'text/html; charset=utf-8');
+    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', barText(typeof running === 'string' ? running : golfOf(istParts().date))), 'text/html; charset=utf-8');
     if (!page) return send(res, 503, 'Browser starting');
-    if (sub === '/shot.jpg') return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 55 }), 'image/jpeg');
+    if (sub === '/shot.jpg') {
+      // While the CAPTCHA is up, send only its dialog, so it fills the phone screen.
+      clip = await page.evaluate(() => {
+        const c = document.getElementById('txtCaptcha');
+        if (!c || !(c.offsetWidth || c.offsetHeight)) return null;
+        const box = c.closest('.modal-content') || c.closest('.modal-dialog') || c.parentElement;
+        box.scrollIntoView({ block: 'center' });
+        const r = box.getBoundingClientRect();
+        const x = Math.max(0, r.left), y = Math.max(0, r.top);
+        return { x, y, width: Math.min(innerWidth, r.right) - x, height: Math.min(innerHeight, r.bottom) - y };
+      }).catch(() => null);
+      if (clip && (clip.width < 50 || clip.height < 50)) clip = null;
+      return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) }), 'image/jpeg');
+    }
     if (sub === '/state') {
       const captcha = await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false);
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, armed: running, logs: logs.slice(-8) }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, logs: logs.slice(-8) }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
