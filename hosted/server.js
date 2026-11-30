@@ -245,22 +245,16 @@ a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;mar
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
 
 async function weekPage(res) {
-  // Next 7 golf days (7th day at the top), coloured by live availability on the club's tee sheet.
+  // Next 7 golf days (7th day at the top). Assumes slots are open (user's choice) except Mondays and tonight's 7th day before 8:30.
   const now = istParts(), base = noonIST(now.date), short = { weekday: 'short', day: 'numeric', month: 'short' };
   const days = [7, 6, 5, 4, 3, 2, 1].map(k => new Date(base + k * 864e5).toISOString().slice(0, 10));
-  const avs = await Promise.all(days.map(g => new Date(noonIST(g)).getUTCDay() === 1 ? { state: 'monday' } : availability(g)));
   const rows = days.map((g, i) => {
-    const av = avs[i], head = `<b style="font-size:20px">Golf ${fmtDay(noonIST(g), short)}</b>`;
-    let cls = 'red', note;
-    if (av.state === 'monday') return `<li class="red"><span>${head}<br><small>course closed</small></span></li>`;
-    if (av.state === 'open' && (av.s3 || av.s2)) { cls = 'green'; note = `Session 3: ${av.s3} free &middot; Session 2: ${av.s2} free. Tap to book.`; }
-    else if (av.state === 'open') note = 'Sessions 3 and 2 full. Tap to join the Session 2 waitlist.';
-    else if (i === 0) note = 'Slots open tonight at 8:30 PM IST.';
-    else if (av.state === 'closed') note = 'Slots not open.';
-    else note = "Couldn't check right now. Tap to try.";
-    return `<li class="${cls}"><a href="/d/${g}">${head}<br><small>${note}</small></a></li>`;
+    const head = `<b style="font-size:20px">Golf ${fmtDay(noonIST(g), short)}</b>`;
+    if (new Date(noonIST(g)).getUTCDay() === 1) return `<li class="red"><span>${head}<br><small>course closed</small></span></li>`;
+    if (i === 0 && now.mins < 20 * 60 + 30) return `<li class="red"><a href="/d/${g}">${head}<br><small>Slots open tonight at 8:30 PM IST.</small></a></li>`;
+    return `<li class="green"><a href="/d/${g}">${head}<br><small>Tap to book.</small></a></li>`;
   }).join('');
-  return send(res, 200, shell('BPGC week', `<p class="info">Green: slots open, tap to book now. Red: full, not open yet, or course closed. Each booking tries <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. New day opens 8:30 PM IST (it is ${nowText()} IST now).</p><ul>${rows}</ul><p><small>First visit after a quiet spell can take a minute while the browser wakes and signs in.</small></p>`), 'text/html; charset=utf-8');
+  return send(res, 200, shell('BPGC week', `<p class="info">Green: tap to book. Red: not open yet, or course closed. Each booking tries <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. New day opens 8:30 PM IST (it is ${nowText()} IST now).</p><ul>${rows}</ul><p><small>After tapping, the booking screen can take a minute to appear if the browser was asleep.</small></p>`), 'text/html; charset=utf-8');
 }
 
 async function dayPage(res, g) {
@@ -273,8 +267,6 @@ async function dayPage(res, g) {
     if (isOpen()) return go();                     // 8:15-8:30: the 8:27 auto-start handles tonight's 7th day
     return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
   }
-  const av = await availability(g);
-  if (av.state === 'closed') return info(`The club hasn't opened slots for this day (${av.msg || 'not published'}).`);
   if (running !== g) arm(`day ${g}`, g);           // opens the session; the CAPTCHA appears on the next screen
   return go();
 }
