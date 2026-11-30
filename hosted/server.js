@@ -216,21 +216,28 @@ a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;mar
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
 
 function weekPage(res) {
-  const now = istParts(), base = noonIST(now.date);
-  const rows = [...Array(7)].map((_, i) => {
-    const date = new Date(base + i * 864e5).toISOString().slice(0, 10);
-    const label = `<b style="font-size:20px">Golf ${fmtDay(noonIST(date) + 7 * 864e5, { weekday: 'short', day: 'numeric', month: 'short' })}</b><br><small>booking opens ${i === 0 ? 'tonight' : fmtDay(noonIST(date), { weekday: 'short', day: 'numeric', month: 'short' })}, 8:30 PM IST</small>`;
-    if (playClosed(date)) return `<li class="red"><a href="/d/${date}">${label}<br><small>course closed</small></a></li>`;
-    return `<li class="${i === 0 ? 'green' : 'red'}"><a href="/d/${date}">${label}${i === 0 ? '' : '<br><small>slots not open yet</small>'}</a></li>`;
-  }).reverse().join('');
-  const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
-  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each date below is booked one week ahead, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: slots not open yet, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
+  // Golf dates from 7 days ahead (booked tonight) down to tomorrow (booked 6 days ago).
+  const now = istParts(), base = noonIST(now.date), short = { weekday: 'short', day: 'numeric', month: 'short' };
+  const rows = [0, -1, -2, -3, -4, -5, -6].map(off => {
+    const date = new Date(base + off * 864e5).toISOString().slice(0, 10);   // the evening it is booked
+    const golf = `<b style="font-size:20px">Golf ${fmtDay(noonIST(date) + 7 * 864e5, short)}</b>`;
+    let cls = 'red', note;
+    if (playClosed(date)) note = 'course closed';
+    else if (off === 0 && now.mins < OPEN_TO) { cls = 'green'; note = 'booking opens tonight, 8:30 PM IST'; }
+    else if (off === 0) note = 'booked tonight, 8:30 PM IST (window over)';
+    else note = `booking window closed (opened ${fmtDay(noonIST(date), short)}, 8:30 PM IST)`;
+    return `<li class="${cls}"><a href="/d/${date}">${golf}<br><small>${note}</small></a></li>`;
+  }).join('');
+  const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : now.mins < OPEN_TO ? 'Booking is open now' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
+  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each golf date is booked one week before, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: booking not open, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
 }
 
 function dayPage(res, date) {
   const now = istParts();
   if (date === now.date && isOpen() && !playClosed(date)) { res.writeHead(302, { Location: `/b/${tokenFor(date)}`, 'Cache-Control': 'no-store' }); return res.end(); }
-  const when = date === now.date
+  const when = date < now.date
+    ? `This booking opened on ${fmtDay(noonIST(date))} at 8:30 PM IST and is over. Check My Bookings on the club site.`
+    : date === now.date
     ? (now.mins < OPEN_FROM ? `Come back to this link today after 8:15 PM IST (it is ${nowText()} IST now).` : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST.")
     : `Come back to this link on ${fmtDay(noonIST(date))} after 8:15 PM IST. The CAPTCHA screen opens then.`;
   return send(res, 200, shell('BPGC booking', `<p class="info">${target(date)}</p><p class="ban">${when}</p><p><a href="/">&larr; All days</a></p>`), 'text/html; charset=utf-8');
