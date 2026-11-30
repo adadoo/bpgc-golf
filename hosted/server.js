@@ -110,7 +110,9 @@ const onLoginPage = async () => {
   return !!(await page.$('input[type=password]').catch(() => null));
 };
 
-async function login() {
+let loginP = null;
+const login = () => (loginP ||= doLogin().finally(() => { loginP = null; }));
+async function doLogin() {
   if (!MOBILE || !PASSWORD) { note(`No saved login (${P}_MOBILE / ${P}_PASSWORD).`); return false; }
   note('Signing in with the saved club login...');
   await page.goto(`${SITE}/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
@@ -124,22 +126,48 @@ async function login() {
   return ok;
 }
 
-async function arm(reason) {
+async function arm(reason, golfDate) {
   if (busy) return; busy = true;
   try {
     note(`Starting booking (${reason}).`);
-    if (reason !== 'button') armedOn = istParts().date;
+    if (reason !== 'button' && !golfDate) armedOn = istParts().date;
     await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     if (await onLoginPage()) {
       if (await login()) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
       if (await onLoginPage()) { note('Not signed in. Sign in now, then press Start booking.'); whatsapp(`BPGC: the booking browser is NOT signed in. Open ${linkUrl()} and sign in, then press Start booking.`); return; }
     }
     await page.waitForFunction(() => typeof window.getTeeTimeBook === 'function' && window.jQuery, null, { timeout: 30000 });
-    await page.evaluate(`${bookingSource()}\n;run(${JSON.stringify(PLAYER)});`);
-    running = true;
+    await page.evaluate(`${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''});`);
+    running = golfDate || true;
     note('Booking script running. At 8:30 the CAPTCHA appears here: type it in the box.');
   } catch (e) { note(`Start failed: ${e.message}. Press Start booking to retry.`); }
   finally { busy = false; }
+}
+
+// Live availability for a golf date (YYYY-MM-DD), read from the club's tee sheet. Cached 60 s.
+const M3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const avCache = {};
+async function availability(golfDate) {
+  const hit = avCache[golfDate];
+  if (hit && Date.now() - hit.at < 60e3) return hit.v;
+  let v = { state: 'unknown' };
+  try {
+    if (!page) throw new Error('browser starting');
+    if (await onLoginPage()) await login();
+    if (await onLoginPage()) throw new Error('not signed in');
+    if (!page.url().startsWith(SITE)) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const [y, m, d] = golfDate.split('-');
+    const r = await page.evaluate(async date => {
+      const x = await fetch('/pages/page-tee-sheet.aspx/GetTeeTimeBook', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ date }) }).then(r => r.json());
+      const data = JSON.parse(x.d);
+      if (data.Message !== 'success') return { state: 'closed', msg: data.Message };
+      const free = id => data.TeeTimeBook.filter(s => s.TeeTimeBlockID === id && !s.Status).length;
+      return { state: 'open', s3: free(3), s2: free(2) };
+    }, `${d}-${M3[+m - 1]}-${y}`);
+    v = r;
+  } catch (e) { v = { state: 'unknown', msg: e.message }; }
+  avCache[golfDate] = { at: Date.now(), v };
+  return v;
 }
 
 // Scheduler: arm at 8:27 PM IST, keep the session warm the rest of the day.
@@ -166,7 +194,7 @@ setInterval(async () => {
   if (!page || busy) return;
   const t = istParts();
   if (t.mins >= WINDOW[0] && t.mins < WINDOW[1]) return;      // never disturb the race
-  if (Date.now() - lastInput < 5 * 60e3) return;               // someone is using it
+  if (Date.now() - lastInput < 5 * 60e3 || running) return;    // someone is using it
   if (await onLoginPage()) { await login(); return; }
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
@@ -208,39 +236,47 @@ const noonIST = date => Date.parse(`${date}T12:00:00+05:30`);
 const nowText = () => new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
 const isOpen = () => { const m = istParts().mins; return m >= OPEN_FROM && m < OPEN_TO; };
 const playClosed = date => new Date(noonIST(date) + 7 * 864e5).getUTCDay() === 1;   // Mondays: course closed
-const target = date => `<b style="font-size:20px">Golf on ${fmtDay(noonIST(date) + 7 * 864e5)}</b><br>Booked on ${fmtDay(noonIST(date))} at 8:30 PM IST: Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
+const golfOf = date => new Date(noonIST(date) + 7 * 864e5).toISOString().slice(0, 10);   // evening date -> golf date
+const target = g => `<b style="font-size:20px">Golf on ${fmtDay(noonIST(g))}</b><br>Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
 const shell = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
 a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.green a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.red a{background:#c0392b;color:#fff;border-color:#c0392b}
 .ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}.info{background:#1f8f3a22;border:1px solid #1f8f3a;padding:14px;border-radius:10px}</style>
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
 
-function weekPage(res) {
-  // Golf dates from 7 days ahead (booked tonight) down to tomorrow (booked 6 days ago).
+async function weekPage(res) {
+  // Next 7 golf days (7th day at the top), coloured by live availability on the club's tee sheet.
   const now = istParts(), base = noonIST(now.date), short = { weekday: 'short', day: 'numeric', month: 'short' };
-  const rows = [0, -1, -2, -3, -4, -5, -6].map(off => {
-    const date = new Date(base + off * 864e5).toISOString().slice(0, 10);   // the evening it is booked
-    const golf = `<b style="font-size:20px">Golf ${fmtDay(noonIST(date) + 7 * 864e5, short)}</b>`;
+  const days = [7, 6, 5, 4, 3, 2, 1].map(k => new Date(base + k * 864e5).toISOString().slice(0, 10));
+  const avs = await Promise.all(days.map(g => new Date(noonIST(g)).getUTCDay() === 1 ? { state: 'monday' } : availability(g)));
+  const rows = days.map((g, i) => {
+    const av = avs[i], head = `<b style="font-size:20px">Golf ${fmtDay(noonIST(g), short)}</b>`;
     let cls = 'red', note;
-    if (playClosed(date)) note = 'course closed';
-    else if (off === 0 && now.mins < OPEN_TO) { cls = 'green'; note = 'booking opens tonight, 8:30 PM IST'; }
-    else if (off === 0) note = 'booked tonight, 8:30 PM IST (window over)';
-    else note = `booking window closed (opened ${fmtDay(noonIST(date), short)}, 8:30 PM IST)`;
-    return `<li class="${cls}"><a href="/d/${date}">${golf}<br><small>${note}</small></a></li>`;
+    if (av.state === 'monday') return `<li class="red"><span>${head}<br><small>course closed</small></span></li>`;
+    if (av.state === 'open' && (av.s3 || av.s2)) { cls = 'green'; note = `Session 3: ${av.s3} free &middot; Session 2: ${av.s2} free. Tap to book.`; }
+    else if (av.state === 'open') note = 'Sessions 3 and 2 full. Tap to join the Session 2 waitlist.';
+    else if (i === 0) note = 'Slots open tonight at 8:30 PM IST.';
+    else if (av.state === 'closed') note = 'Slots not open.';
+    else note = "Couldn't check right now. Tap to try.";
+    return `<li class="${cls}"><a href="/d/${g}">${head}<br><small>${note}</small></a></li>`;
   }).join('');
-  const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : now.mins < OPEN_TO ? 'Booking is open now' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
-  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each golf date is booked one week before, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: booking not open, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
+  return send(res, 200, shell('BPGC week', `<p class="info">Green: slots open, tap to book now. Red: full, not open yet, or course closed. Each booking tries <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. New day opens 8:30 PM IST (it is ${nowText()} IST now).</p><ul>${rows}</ul><p><small>First visit after a quiet spell can take a minute while the browser wakes and signs in.</small></p>`), 'text/html; charset=utf-8');
 }
 
-function dayPage(res, date) {
-  const now = istParts();
-  if (date === now.date && isOpen() && !playClosed(date)) { res.writeHead(302, { Location: `/b/${tokenFor(date)}`, 'Cache-Control': 'no-store' }); return res.end(); }
-  const when = date < now.date
-    ? `This booking opened on ${fmtDay(noonIST(date))} at 8:30 PM IST and is over. Check My Bookings on the club site.`
-    : date === now.date
-    ? (now.mins < OPEN_FROM ? `Come back to this link today after 8:15 PM IST (it is ${nowText()} IST now).` : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST.")
-    : `Come back to this link on ${fmtDay(noonIST(date))} after 8:15 PM IST. The CAPTCHA screen opens then.`;
-  return send(res, 200, shell('BPGC booking', `<p class="info">${target(date)}</p><p class="ban">${when}</p><p><a href="/">&larr; All days</a></p>`), 'text/html; charset=utf-8');
+async function dayPage(res, g) {
+  const now = istParts(), seventh = golfOf(now.date);
+  const go = () => { res.writeHead(302, { Location: `/b/${tokenFor(now.date)}`, 'Cache-Control': 'no-store' }); return res.end(); };
+  const info = msg => send(res, 200, shell('BPGC booking', `<p class="info">${target(g)}</p><p class="ban">${msg}</p><p><a href="/">&larr; All days</a></p>`), 'text/html; charset=utf-8');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(g) || g <= now.date || g > seventh) return info('That date is outside the next 7 days.');
+  if (new Date(noonIST(g)).getUTCDay() === 1) return info('The course is closed on Mondays.');
+  if (g === seventh && now.mins < 20 * 60 + 30) {
+    if (isOpen()) return go();                     // 8:15-8:30: the 8:27 auto-start handles tonight's 7th day
+    return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
+  }
+  const av = await availability(g);
+  if (av.state === 'closed') return info(`The club hasn't opened slots for this day (${av.msg || 'not published'}).`);
+  if (running !== g) arm(`day ${g}`, g);           // opens the session; the CAPTCHA appears on the next screen
+  return go();
 }
 
 const viewer = fs.readFileSync(new URL('./viewer.html', import.meta.url), 'utf8');
@@ -254,7 +290,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
   if (u.pathname === '/' || u.pathname === '/today' || u.pathname.startsWith('/i/')) {
     const t = istParts();
-    if (isOpen() && !playClosed(t.date)) return dayPage(res, t.date);   // 8:15-8:35: straight to the CAPTCHA screen
+    if (isOpen() && !playClosed(t.date)) return dayPage(res, golfOf(t.date));   // 8:15-8:35: straight to tonight's CAPTCHA screen
     return weekPage(res);
   }
   const dm = u.pathname.match(/^\/d\/(\d{4}-\d{2}-\d{2})$/);
@@ -263,7 +299,7 @@ http.createServer(async (req, res) => {
   if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
   const sub = m[2] || '/';
   try {
-    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', target(istParts().date)), 'text/html; charset=utf-8');
+    if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', target(typeof running === 'string' ? running : golfOf(istParts().date))), 'text/html; charset=utf-8');
     if (!page) return send(res, 503, 'Browser starting');
     if (sub === '/shot.jpg') return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 55 }), 'image/jpeg');
     if (sub === '/state') {
