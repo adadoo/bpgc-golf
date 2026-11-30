@@ -22,6 +22,7 @@ const env = k => process.env[`${P}_${k}`] || process.env[k === 'MOBILE' || k ===
 const MOBILE = (env('MOBILE') || '').replace(/\D/g, '').slice(-10), // club wants 10 digits, no +91
       PASSWORD = env('PASSWORD'), PAGE_PASSWORD = env('PAGE_PASSWORD');
 const NAMES = { swaminathan: 'Swaminathan', janardan: 'Janardan', shammy: 'Shammy' };
+const HAS_LOGIN = MOBILE.length === 10 && !!PASSWORD && !/todo/i.test(PASSWORD);
 const partners = Object.keys(NAMES).filter(n => n !== PLAYER).map(n => NAMES[n]).join(' and ');
 
 // ---------- time (IST) ----------
@@ -244,7 +245,12 @@ const shell = (title, body) => `<!doctype html><meta name="viewport" content="wi
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
 a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.green a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.red a{background:#c0392b;color:#fff;border-color:#c0392b}
 .ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}.info{background:#1f8f3a22;border:1px solid #1f8f3a;padding:14px;border-radius:10px}</style>
-<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
+<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${HAS_LOGIN ? '' : nudge()}${body}`;
+// Shown while this player's club login is not saved in Render yet.
+const nudge = () => `<div class="ban" style="background:#1f8f3a;font-weight:400;font-size:18px;line-height:1.45">
+<b style="font-size:22px">${NAMES[PLAYER] || PLAYER}, your best tee time is one message away! &#9971;</b><br>
+Send Sham your club mobile number and password, and this page books for you, right on the dot at 8:30 PM, while others are still waking up their phones.
+All you will ever do is type 5 letters. Early starts, fresh greens, great company. Let's get you on the first tee!</div>`;
 
 async function weekPage(res) {
   // Next 7 golf days (7th day at the top). Assumes slots are open (user's choice) except Mondays and tonight's 7th day before 8:30.
@@ -265,6 +271,7 @@ async function dayPage(res, g) {
   const info = msg => send(res, 200, shell('BPGC booking', `<p class="info">${target(g)}</p><p class="ban">${msg}</p><p><a href="/">&larr; All days</a></p>`), 'text/html; charset=utf-8');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g) || g <= now.date || g > seventh) return info('That date is outside the next 7 days.');
   if (new Date(noonIST(g)).getUTCDay() === 1) return info('The course is closed on Mondays.');
+  if (!HAS_LOGIN) return info('Booking starts working as soon as your login is saved. Send it to Sham today!');
   if (g === seventh && now.mins < 20 * 60 + 30) {
     if (isOpen()) return go();                     // 8:15-8:30: the 8:27 auto-start handles tonight's 7th day
     return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
