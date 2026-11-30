@@ -4,7 +4,8 @@
 // The booking logic is the encrypted book.enc.json, decrypted with BOOK_KEY.
 // Env: LINK_SECRET (daily link), BOOK_KEY (base64 key, "server" wrap), PLAYER,
 //      ADMIN_TOKEN (optional fixed token for testing), RENDER_EXTERNAL_URL (set by Render),
-//      BPGC_MOBILE + BPGC_PASSWORD (club login, set only in Render), PAGE_PASSWORD (for /today),
+//      <PLAYER>_MOBILE, <PLAYER>_PASSWORD (club login), <PLAYER>_PAGE_PASSWORD (for /today),
+//      e.g. SHAMMY_MOBILE. Set only in Render (one environment group shared by all three services).
 //      WA_PHONE + WA_APIKEY (optional CallMeBot WhatsApp).
 import http from 'http';
 import fs from 'fs';
@@ -15,6 +16,10 @@ const SITE = 'https://bpgc.golfez.in';
 const PLAYER = process.env.PLAYER || 'swaminathan';
 const PORT = process.env.PORT || 10000;
 const W = 430, H = 880;
+// Per-player settings, so one Render environment group can hold all three players.
+const P = PLAYER.toUpperCase();
+const env = k => process.env[`${P}_${k}`] || process.env[k === 'MOBILE' || k === 'PASSWORD' ? `BPGC_${k}` : k];
+const MOBILE = env('MOBILE'), PASSWORD = env('PASSWORD'), PAGE_PASSWORD = env('PAGE_PASSWORD');
 const NAMES = { swaminathan: 'Swaminathan', janardan: 'Janardan', shammy: 'Shammy' };
 const partners = Object.keys(NAMES).filter(n => n !== PLAYER).map(n => NAMES[n]).join(' and ');
 
@@ -32,7 +37,7 @@ const ARM_AT = 20 * 60 + 27;      // 8:27 PM IST: open tee booking and start the
 const WINDOW = [20 * 60 + 15, 20 * 60 + 45]; // no keep-alive reloads inside this window
 
 // ---------- daily link ----------
-const tokenFor = date => crypto.createHmac('sha256', process.env.LINK_SECRET || 'unset').update(date).digest('hex').slice(0, 24);
+const tokenFor = date => crypto.createHmac('sha256', process.env.LINK_SECRET || 'unset').update(`${PLAYER}|${date}`).digest('hex').slice(0, 24);
 const okToken = t => {
   if (!t) return false;
   if (process.env.ADMIN_TOKEN && t === process.env.ADMIN_TOKEN) return true;
@@ -104,16 +109,16 @@ const onLoginPage = async () => {
 };
 
 async function login() {
-  if (!process.env.BPGC_MOBILE || !process.env.BPGC_PASSWORD) return false;
+  if (!MOBILE || !PASSWORD) { note(`No saved login (${P}_MOBILE / ${P}_PASSWORD).`); return false; }
   note('Signing in with the saved club login...');
   await page.goto(`${SITE}/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (!(await page.$('#txtPassword'))) return !(await onLoginPage());
-  await page.fill('#txtUserMobile', process.env.BPGC_MOBILE);
-  await page.fill('#txtPassword', process.env.BPGC_PASSWORD);
+  await page.fill('#txtUserMobile', MOBILE);
+  await page.fill('#txtPassword', PASSWORD);
   await page.check('#chkRemember').catch(() => {});
   await Promise.all([page.waitForURL(u => !/login/i.test(u.toString()), { timeout: 30000 }).catch(() => {}), page.click('#btnLogin')]);
   const ok = !(await onLoginPage());
-  note(ok ? 'Signed in.' : 'Sign-in failed. Check BPGC_MOBILE / BPGC_PASSWORD, or sign in on the link.');
+  note(ok ? 'Signed in.' : 'Sign-in failed. Check ${P}_MOBILE / ${P}_PASSWORD, or sign in on the link.');
   return ok;
 }
 
@@ -205,7 +210,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
   if (u.pathname === '/' || u.pathname === '/today') {
     // Fixed bookmarkable page (password-protected) that shows today's fresh link.
-    const pw = process.env.PAGE_PASSWORD;
+    const pw = PAGE_PASSWORD;
     const given = Buffer.from((req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString().split(':').slice(1).join(':');
     if (!pw || given.length !== pw.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(pw))) {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="BPGC booking"', 'Content-Type': 'text/plain' });
