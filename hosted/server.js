@@ -35,7 +35,7 @@ const istParts = (d = new Date()) => {
 const LOGIN_AT = 20 * 60 + 15;     // 8:15 PM IST: fresh sign-in for tonight
 const LINK_AT = 20 * 60 + 28;     // 8:28 PM IST: WhatsApp the day's link
 const ARM_AT = 20 * 60 + 27;      // 8:27 PM IST: open tee booking and start the script
-const WINDOW = [20 * 60 + 15, 20 * 60 + 45]; // no keep-alive reloads inside this window
+const WINDOW = [20 * 60 + 15, 20 * 60 + 50]; // no keep-alive reloads inside this window
 
 // ---------- daily link ----------
 const tokenFor = date => crypto.createHmac('sha256', process.env.LINK_SECRET || 'unset').update(`${PLAYER}|${date}`).digest('hex').slice(0, 24);
@@ -200,11 +200,11 @@ setInterval(async () => {
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
 }, 10 * 60e3);
-// Keep the free Render instance awake from 8:10 to 8:45 PM IST (booking retries run to about 8:43) (it sleeps after 15 idle minutes).
+// Keep the free Render instance awake from 8:10 to 8:50 PM IST (booking retries run to about 8:47) (it sleeps after 15 idle minutes).
 // Outside that window it may sleep, which keeps three players inside Render's free hours.
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => {
   const m = istParts().mins;
-  if (m >= 20 * 60 + 10 && m < 20 * 60 + 45) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
+  if (m >= 20 * 60 + 10 && m < 20 * 60 + 50) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
 }, 4 * 60e3);
 
 // ---------- actions from the viewer ----------
