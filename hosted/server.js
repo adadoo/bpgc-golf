@@ -211,7 +211,7 @@ const playClosed = date => new Date(noonIST(date) + 7 * 864e5).getUTCDay() === 1
 const target = date => `<b style="font-size:20px">Golf on ${fmtDay(noonIST(date) + 7 * 864e5)}</b><br>Booked on ${fmtDay(noonIST(date))} at 8:30 PM IST: Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}.`;
 const shell = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
-a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.today a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.off{padding:14px;opacity:.55}
+a{color:inherit}ul{list-style:none;padding:0}li a{display:block;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #9aa6;text-decoration:none}li.green a{background:#1f8f3a;color:#fff;border-color:#1f8f3a}li.red a{background:#c0392b;color:#fff;border-color:#c0392b}
 .ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}.info{background:#1f8f3a22;border:1px solid #1f8f3a;padding:14px;border-radius:10px}</style>
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${body}`;
 
@@ -220,11 +220,11 @@ function weekPage(res) {
   const rows = [...Array(7)].map((_, i) => {
     const date = new Date(base + i * 864e5).toISOString().slice(0, 10);
     const label = `<b style="font-size:20px">Golf ${fmtDay(noonIST(date) + 7 * 864e5, { weekday: 'short', day: 'numeric', month: 'short' })}</b><br><small>booking opens ${i === 0 ? 'tonight' : fmtDay(noonIST(date), { weekday: 'short', day: 'numeric', month: 'short' })}, 8:30 PM IST</small>`;
-    if (playClosed(date)) return `<li class="off">${label} (course closed)</li>`;
-    return `<li class="${i === 0 ? 'today' : ''}"><a href="/d/${date}">${label}${i === 0 ? ' (today)' : ''}</a></li>`;
-  }).join('');
+    if (playClosed(date)) return `<li class="red"><a href="/d/${date}">${label}<br><small>course closed</small></a></li>`;
+    return `<li class="${i === 0 ? 'green' : 'red'}"><a href="/d/${date}">${label}</a></li>`;
+  }).reverse().join('');
   const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
-  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each date below is booked one week ahead, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Tap a day for details.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
+  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each date below is booked one week ahead, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: not yet, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
 }
 
 function dayPage(res, date) {
