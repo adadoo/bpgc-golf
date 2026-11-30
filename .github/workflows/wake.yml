@@ -3,11 +3,9 @@
 name: wake-booking-browsers
 on:
   schedule:
-    - cron: '17 14 * * *'   # 7:47 PM IST
-    - cron: '26 14 * * *'   # 7:56 PM IST
-    - cron: '34 14 * * *'   # 8:04 PM IST
+    - cron: '33 14 * * *'   # 8:03 PM IST
+    - cron: '37 14 * * *'   # 8:07 PM IST
     - cron: '41 14 * * *'   # 8:11 PM IST
-    - cron: '48 14 * * *'   # 8:18 PM IST
   workflow_dispatch: {}
 jobs:
   ping:
