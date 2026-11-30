@@ -15,6 +15,8 @@ const SITE = 'https://bpgc.golfez.in';
 const PLAYER = process.env.PLAYER || 'swaminathan';
 const PORT = process.env.PORT || 10000;
 const W = 430, H = 880;
+const NAMES = { swaminathan: 'Swaminathan', janardan: 'Janardan', shammy: 'Shammy' };
+const partners = Object.keys(NAMES).filter(n => n !== PLAYER).map(n => NAMES[n]).join(' and ');
 
 // ---------- time (IST) ----------
 const istParts = (d = new Date()) => {
@@ -162,8 +164,12 @@ setInterval(async () => {
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
 }, 10 * 60e3);
-// Keep the free Render instance awake (it sleeps after 15 idle minutes).
-if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {}), 4 * 60e3);
+// Keep the free Render instance awake from 7:50 to 9:00 PM IST (it sleeps after 15 idle minutes).
+// Outside that window it may sleep, which keeps three players inside Render's free hours.
+if (process.env.RENDER_EXTERNAL_URL) setInterval(() => {
+  const m = istParts().mins;
+  if (m >= 19 * 60 + 50 && m < 21 * 60) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
+}, 4 * 60e3);
 
 // ---------- actions from the viewer ----------
 async function act(a) {
@@ -212,9 +218,9 @@ http.createServer(async (req, res) => {
     return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>BPGC today</title><style>body{font:17px system-ui,sans-serif;max-width:440px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}
 @media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}a.b{display:block;text-align:center;background:#1f8f3a;color:#fff;padding:18px;border-radius:12px;font-weight:700;font-size:20px;text-decoration:none;margin:20px 0}
-small{opacity:.75}</style><h2>BPGC tee booking</h2>
+small{opacity:.75}</style><h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>
 <p>Today is <b>${today}</b> (IST ${t.time.slice(0, 5)}).</p>
-<p>Tonight at 8:30 PM IST this books <b>${play}</b>: Session 3 first, else Session 2, 18 holes, with Janardan and Shammy.</p>
+<p>Tonight at 8:30 PM IST this books <b>${play}</b>: Session 3 first, else Session 2, 18 holes, with ${partners}.</p>
 <a class="b" href="/b/${tokenFor(t.date)}">Open today's booking browser</a>
 <p><small>The link changes every day and stops working at midnight IST. The browser signs in fresh at 8:15 PM. Open the link by 8:28 PM and keep it open: at 8:30 the CAPTCHA appears there for you to type.</small></p>`, 'text/html; charset=utf-8');
   }
