@@ -19,7 +19,8 @@ const W = 430, H = 880;
 // Per-player settings, so one Render environment group can hold all three players.
 const P = PLAYER.toUpperCase();
 const env = k => process.env[`${P}_${k}`] || process.env[k === 'MOBILE' || k === 'PASSWORD' ? `BPGC_${k}` : k];
-const MOBILE = env('MOBILE'), PASSWORD = env('PASSWORD'), PAGE_PASSWORD = env('PAGE_PASSWORD');
+const MOBILE = (env('MOBILE') || '').replace(/\D/g, '').slice(-10), // club wants 10 digits, no +91
+      PASSWORD = env('PASSWORD'), PAGE_PASSWORD = env('PAGE_PASSWORD');
 const NAMES = { swaminathan: 'Swaminathan', janardan: 'Janardan', shammy: 'Shammy' };
 const partners = Object.keys(NAMES).filter(n => n !== PLAYER).map(n => NAMES[n]).join(' and ');
 
@@ -116,9 +117,9 @@ async function login() {
   await page.fill('#txtUserMobile', MOBILE);
   await page.fill('#txtPassword', PASSWORD);
   await page.check('#chkRemember').catch(() => {});
-  await Promise.all([page.waitForURL(u => !/login/i.test(u.toString()), { timeout: 30000 }).catch(() => {}), page.click('#btnLogin')]);
+  await Promise.all([page.waitForURL(u => !/login/i.test(u.toString()), { timeout: 60000 }).catch(() => {}), page.click('#btnLogin')]);
   const ok = !(await onLoginPage());
-  note(ok ? 'Signed in.' : 'Sign-in failed. Check ${P}_MOBILE / ${P}_PASSWORD, or sign in on the link.');
+  if (!ok) { const msg = await page.evaluate(() => [...document.querySelectorAll('.alert,.toast,.swal2-popup,.error,.text-danger,.modal.show,[role=alert]')].map(e => e.innerText.trim()).filter(Boolean).join(' | ')).catch(() => ''); note(`Sign-in failed at ${page.url()} ${msg ? '(site says: ' + msg.slice(0, 200) + ')' : ''}. Check ${P}_MOBILE / ${P}_PASSWORD, or sign in on the link.`); } else note('Signed in.');
   return ok;
 }
 
@@ -169,11 +170,11 @@ setInterval(async () => {
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
 }, 10 * 60e3);
-// Keep the free Render instance awake from 7:50 to 9:00 PM IST (it sleeps after 15 idle minutes).
+// Keep the free Render instance awake from 8:10 to 8:40 PM IST (it sleeps after 15 idle minutes).
 // Outside that window it may sleep, which keeps three players inside Render's free hours.
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => {
   const m = istParts().mins;
-  if (m >= 19 * 60 + 50 && m < 21 * 60) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
+  if (m >= 20 * 60 + 10 && m < 20 * 60 + 40) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
 }, 4 * 60e3);
 
 // ---------- actions from the viewer ----------
