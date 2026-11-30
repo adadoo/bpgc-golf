@@ -24,6 +24,7 @@ const istParts = (d = new Date()) => {
   }).formatToParts(d).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, mins: +p.hour * 60 + +p.minute, time: `${p.hour}:${p.minute}:${p.second}` };
 };
+const LOGIN_AT = 20 * 60;          // 8:00 PM IST: fresh sign-in for tonight
 const LINK_AT = 20 * 60 + 28;     // 8:28 PM IST: WhatsApp the day's link
 const ARM_AT = 20 * 60 + 27;      // 8:27 PM IST: open tee booking and start the script
 const WINDOW = [20 * 60 + 15, 20 * 60 + 45]; // no keep-alive reloads inside this window
@@ -136,6 +137,11 @@ async function arm(reason) {
 setInterval(async () => {
   if (!page || busy) return;
   const t = istParts();
+  if (t.mins >= LOGIN_AT && t.mins < ARM_AT && sent.login !== t.date) {
+    sent.login = t.date; busy = true;
+    try { await page.context().clearCookies(); await login(); } finally { busy = false; }
+    return;
+  }
   if (t.mins >= LINK_AT && t.mins < WINDOW[1] && sent.link !== t.date) {
     sent.link = t.date;
     whatsapp(`BPGC booking: your link for today. Keep it open; at 8:30 PM IST type the CAPTCHA there.\n${linkUrl()}`);
@@ -210,7 +216,7 @@ small{opacity:.75}</style><h2>BPGC tee booking</h2>
 <p>Today is <b>${today}</b> (IST ${t.time.slice(0, 5)}).</p>
 <p>Tonight at 8:30 PM IST this books <b>${play}</b>: Session 3 first, else Session 2, 18 holes, with Janardan and Shammy.</p>
 <a class="b" href="/b/${tokenFor(t.date)}">Open today's booking browser</a>
-<p><small>The link changes every day and stops working at midnight IST. Open it by 8:28 PM and keep it open: at 8:30 the CAPTCHA appears there for you to type.</small></p>`, 'text/html; charset=utf-8');
+<p><small>The link changes every day and stops working at midnight IST. The browser signs in fresh at 8:00 PM. Open the link by 8:28 PM and keep it open: at 8:30 the CAPTCHA appears there for you to type.</small></p>`, 'text/html; charset=utf-8');
   }
   const m = u.pathname.match(/^\/b\/([0-9a-zA-Z]+)(\/[a-z.]+)?$/);
   if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
