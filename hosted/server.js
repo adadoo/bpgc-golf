@@ -201,11 +201,11 @@ setInterval(async () => {
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   if (await onLoginPage() && !(await login())) note('Sign-in expired. Please sign in again.');
 }, 10 * 60e3);
-// Keep the free Render instance awake from 7:40 to 8:50 PM IST (booking retries run to about 8:47) (it sleeps after 15 idle minutes).
+// Keep the free Render instance awake from 7:55 to 8:50 PM IST (booking retries run to about 8:47) (it sleeps after 15 idle minutes).
 // Outside that window it may sleep, which keeps three players inside Render's free hours.
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => {
   const m = istParts().mins;
-  if (m >= 19 * 60 + 40 && m < 20 * 60 + 50) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
+  if (m >= 19 * 60 + 55 && m < 20 * 60 + 50) fetch(`${process.env.RENDER_EXTERNAL_URL}/healthz`).catch(() => {});
 }, 4 * 60e3);
 
 // ---------- actions from the viewer ----------
