@@ -201,16 +201,7 @@ async function act(a) {
   }
 }
 
-const viewer = fs.readFileSync(new URL('./viewer.html', import.meta.url), 'utf8');
-const send = (res, code, body, type = 'text/plain') => {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
-  res.end(body);
-};
-
-http.createServer(async (req, res) => {
-  const u = new URL(req.url, 'http://x');
-  if (u.pathname === '/healthz') return send(res, 200, 'ok');
-  if (u.pathname === `/i/${indexKey()}`) {
+function weekPage(res) {
     // Secret static link (no password): a week of day links. Each link only works on its own day (IST).
     const now = istParts(), base = Date.parse(`${now.date}T12:00:00+05:30`);
     const fmt = (ms, o) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
@@ -228,8 +219,19 @@ http.createServer(async (req, res) => {
 <style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
 ul{list-style:none;padding:0}li{padding:12px;margin:8px 0;border-radius:10px;border:1px solid #9aa4}li.on{background:#1f8f3a}li.on a{color:#fff;text-decoration:none;display:block}li.off{opacity:.6}.ban{background:#c0392b;color:#fff;padding:14px;border-radius:10px;font-weight:700}</style>
 <h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>${banner}<p>Session 3 first, else Session 2, else Session 2 waitlist. 18 holes with ${partners}.</p><ul>${rows}</ul>
-<p><small>Signs in at 8:15 PM IST. Open today's link by 8:28 and type the CAPTCHA when it turns red at 8:30. Keep this page's address private: it works without a password.</small></p>`, 'text/html; charset=utf-8');
-  }
+<p><small>Signs in at 8:15 PM IST. Open today's link by 8:28 and type the CAPTCHA when it turns red at 8:30.</small></p>`, 'text/html; charset=utf-8');
+}
+
+const viewer = fs.readFileSync(new URL('./viewer.html', import.meta.url), 'utf8');
+const send = (res, code, body, type = 'text/plain') => {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+  res.end(body);
+};
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/healthz') return send(res, 200, 'ok');
+  if (u.pathname === `/i/${indexKey()}`) return weekPage(res);
   if (u.pathname === '/' || u.pathname === '/today') {
     // Fixed bookmarkable page (password-protected) that shows today's fresh link.
     // Password-only sign-in form; remembered for 60 days with a cookie.
@@ -249,18 +251,7 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-r
 <h2>BPGC tee booking</h2>${given ? '<p style="color:#c0392b">Wrong password. Try again.</p>' : ''}
 <form method="post"><input type="password" name="pw" placeholder="Page password" autocomplete="current-password" autofocus><button>Open</button></form>`, 'text/html; charset=utf-8');
     }
-    const t = istParts();
-    const play = new Date(Date.parse(`${t.date}T12:00:00+05:30`) + 7 * 864e5)
-      .toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const today = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' });
-    return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>BPGC today</title><style>body{font:17px system-ui,sans-serif;max-width:440px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}
-@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}a.b{display:block;text-align:center;background:#1f8f3a;color:#fff;padding:18px;border-radius:12px;font-weight:700;font-size:20px;text-decoration:none;margin:20px 0}
-small{opacity:.75}</style><h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2>
-<p>Today is <b>${today}</b> (IST ${t.time.slice(0, 5)}).</p>
-<p>Tonight at 8:30 PM IST this books <b>${play}</b>: Session 3 first, else Session 2, 18 holes, with ${partners}.</p>
-<a class="b" href="/b/${tokenFor(t.date)}">Open today's booking browser</a>
-<p><small>The link changes every day and stops working at midnight IST. The browser signs in fresh at 8:15 PM. Open the link by 8:28 PM and keep it open: at 8:30 the CAPTCHA appears there for you to type.</small></p>`, 'text/html; charset=utf-8');
+    return weekPage(res);
   }
   const m = u.pathname.match(/^\/b\/([0-9a-zA-Z]+)(\/[a-z.]+)?$/);
   if (!m || !okToken(m[1])) return send(res, 404, 'Not found. Links work only on the day they are sent.');
