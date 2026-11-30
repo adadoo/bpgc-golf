@@ -102,9 +102,9 @@ async function startBrowser() {
     running = false;
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
-  // No sign-in here: signing in can log out the player's own phone, so it happens only
-  // at 8:15 PM IST, or when a booking is actually started (a tapped day).
-  note('Browser ready.');
+  // Sign in straight away (user's choice), so a tapped day goes straight to the CAPTCHA.
+  if (await onLoginPage() && !(await login())) note('Browser ready, but not signed in.');
+  else note('Browser ready.');
 }
 
 const onLoginPage = async () => {
@@ -113,7 +113,7 @@ const onLoginPage = async () => {
   return !!(await page.$('input[type=password]').catch(() => null));
 };
 
-let loginP = null;
+let loginP = null, lastViewerLogin = 0;
 const login = () => (loginP ||= doLogin().finally(() => { loginP = null; }));
 async function doLogin() {
   if (!MOBILE || !PASSWORD) { note(`No saved login (${P}_MOBILE / ${P}_PASSWORD).`); return false; }
@@ -198,7 +198,7 @@ setInterval(async () => {
   const t = istParts();
   if (t.mins >= WINDOW[0] && t.mins < WINDOW[1]) return;      // never disturb the race
   if (Date.now() - lastInput < 5 * 60e3 || running) return;    // someone is using it
-  if (await onLoginPage()) return;                         // never sign in just to keep warm
+  if (await onLoginPage()) { await login(); return; }       // stay signed in
   await page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
 }, 10 * 60e3);
 // Keep the free Render instance awake from 7:55 to 8:50 PM IST (booking retries run to about 8:47) (it sleeps after 15 idle minutes).
@@ -322,7 +322,12 @@ http.createServer(async (req, res) => {
     }
     if (sub === '/state') {
       const captcha = await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false);
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, logs: logs.slice(-8) }), 'application/json');
+      // Someone is watching and the club logged us out: sign in for them (never show the login form).
+      if (!captcha && !busy && !loginP && HAS_LOGIN && Date.now() - lastViewerLogin > 60e3 && await onLoginPage()) {
+        lastViewerLogin = Date.now();
+        login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
+      }
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, logs: logs.slice(-8) }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
