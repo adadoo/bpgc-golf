@@ -39,6 +39,7 @@ const WINDOW = [20 * 60 + 15, 20 * 60 + 45]; // no keep-alive reloads inside thi
 
 // ---------- daily link ----------
 const tokenFor = date => crypto.createHmac('sha256', process.env.LINK_SECRET || 'unset').update(`${PLAYER}|${date}`).digest('hex').slice(0, 24);
+const indexKey = () => crypto.createHmac('sha256', process.env.LINK_SECRET || 'unset').update(`${PLAYER}|index`).digest('hex').slice(0, 32);
 const okToken = t => {
   if (!t) return false;
   if (process.env.ADMIN_TOKEN && t === process.env.ADMIN_TOKEN) return true;
@@ -209,6 +210,23 @@ const send = (res, code, body, type = 'text/plain') => {
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
+  if (u.pathname === `/i/${indexKey()}`) {
+    // Secret static link (no password): a week of day links. Each link only works on its own day (IST).
+    const now = istParts(), base = Date.parse(`${now.date}T12:00:00+05:30`);
+    const fmt = (ms, o) => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...o });
+    const rows = [...Array(7)].map((_, i) => {
+      const ms = base + i * 864e5, date = new Date(ms).toISOString().slice(0, 10), play = ms + 7 * 864e5;
+      const closed = new Date(play).getUTCDay() === 1;
+      const label = `<b>${fmt(ms, { weekday: 'short', day: 'numeric', month: 'short' })}</b>, 8:30 PM IST: books ${fmt(play, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+      if (closed) return `<li class="off">${label} <i>(course closed Mondays)</i></li>`;
+      return i === 0 ? `<li class="on"><a href="/b/${tokenFor(date)}">${label}</a> &larr; today</li>` : `<li class="off">${label} <i>(link opens that day)</i></li>`;
+    }).join('');
+    return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>BPGC week</title>
+<style>body{font:17px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
+ul{list-style:none;padding:0}li{padding:12px;margin:8px 0;border-radius:10px;border:1px solid #9aa4}li.on{background:#1f8f3a}li.on a{color:#fff;text-decoration:none;display:block}li.off{opacity:.6}</style>
+<h2>BPGC tee booking: ${NAMES[PLAYER] || PLAYER}</h2><p>Session 3 first, else Session 2, else Session 2 waitlist. 18 holes with ${partners}.</p><ul>${rows}</ul>
+<p><small>Signs in at 8:15 PM IST. Open today's link by 8:28 and type the CAPTCHA when it turns red at 8:30. Keep this page's address private: it works without a password.</small></p>`, 'text/html; charset=utf-8');
+  }
   if (u.pathname === '/' || u.pathname === '/today') {
     // Fixed bookmarkable page (password-protected) that shows today's fresh link.
     // Password-only sign-in form; remembered for 60 days with a cookie.
