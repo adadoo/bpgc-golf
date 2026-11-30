@@ -35,7 +35,7 @@ const istParts = (d = new Date()) => {
 };
 const LOGIN_AT = 20 * 60 + 15;     // 8:15 PM IST: fresh sign-in for tonight
 const LINK_AT = 20 * 60 + 28;     // 8:28 PM IST: WhatsApp the day's link
-const ARM_AT = 20 * 60 + 27;      // 8:27 PM IST: open tee booking and start the script
+const ARM_AT = 20 * 60 + 16;      // 8:16 PM IST: signed in, tee booking open on tonight's date, script watching for 8:30
 const WINDOW = [20 * 60 + 15, 20 * 60 + 50]; // no keep-alive reloads inside this window
 
 // ---------- daily link ----------
@@ -74,7 +74,7 @@ const logs = [];
 const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 60) logs.shift(); console.log(s); };
 let clip = null;
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false;
-// armedOn: IST date the 8:27 auto-start ran (once a day, so it never books twice). running: script live in the page.
+// armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
 async function startBrowser() {
   browser = await chromium.launch({
@@ -173,7 +173,7 @@ async function availability(golfDate) {
   return v;
 }
 
-// Scheduler: arm at 8:27 PM IST, keep the session warm the rest of the day.
+// Scheduler: arm at 8:16 PM IST, keep the session warm the rest of the day.
 setInterval(async () => {
   if (!page || busy) return;
   const t = istParts();
@@ -186,7 +186,7 @@ setInterval(async () => {
     sent.link = t.date;
     whatsapp(`BPGC booking: your link for today. Keep it open; at 8:30 PM IST type the CAPTCHA there.\n${linkUrl()}`);
   }
-  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) return arm('8:27 PM IST');
+  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) return arm('8:16 PM IST');
   if (running && sent.captcha !== t.date && await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false)) {
     sent.captcha = t.date;
     whatsapp(`CAPTCHA IS UP. Type it now: ${linkUrl()}`);
@@ -273,7 +273,7 @@ async function dayPage(res, g) {
   if (new Date(noonIST(g)).getUTCDay() === 1) return info('The course is closed on Mondays.');
   if (!HAS_LOGIN) return info('Booking starts working as soon as your login is saved. Send it to Sham today!');
   if (g === seventh && now.mins < 20 * 60 + 30) {
-    if (isOpen()) return go();                     // 8:15-8:30: the 8:27 auto-start handles tonight's 7th day
+    if (isOpen()) return go();                     // 8:15-8:30: the 8:16 auto-start handles tonight's 7th day
     return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
   }
   if (running !== g) arm(`day ${g}`, g);           // opens the session; the CAPTCHA appears on the next screen
@@ -290,6 +290,8 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
   if (u.pathname === '/' || u.pathname === '/today' || u.pathname.startsWith('/i/')) {
+    // The link was clicked: make sure we're signed in now, in parallel with serving the page.
+    if (page && !busy && !loginP && HAS_LOGIN) onLoginPage().then(out => out && login()).catch(() => {});
     const t = istParts();
     if (isOpen() && !playClosed(t.date)) return dayPage(res, golfOf(t.date));   // 8:15-8:35: straight to tonight's CAPTCHA screen
     return weekPage(res);
