@@ -211,11 +211,22 @@ http.createServer(async (req, res) => {
   if (u.pathname === '/healthz') return send(res, 200, 'ok');
   if (u.pathname === '/' || u.pathname === '/today') {
     // Fixed bookmarkable page (password-protected) that shows today's fresh link.
-    const pw = PAGE_PASSWORD;
-    const given = Buffer.from((req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString().split(':').slice(1).join(':');
-    if (!pw || given.length !== pw.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(pw))) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="BPGC booking"', 'Content-Type': 'text/plain' });
-      return res.end('Password needed.');
+    // Password-only sign-in form; remembered for 60 days with a cookie.
+    const pw = PAGE_PASSWORD || '';
+    const good = crypto.createHmac('sha256', pw + (process.env.LINK_SECRET || '')).update('page').digest('hex').slice(0, 32);
+    const cookie = (req.headers.cookie || '').match(/(?:^|; )bpgc=([0-9a-f]+)/)?.[1];
+    if (!pw || cookie !== good) {
+      let given = '';
+      if (req.method === 'POST') { for await (const c of req) given += c; given = new URLSearchParams(given).get('pw') || ''; }
+      if (pw && given.length === pw.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(pw))) {
+        res.writeHead(303, { Location: '/today', 'Set-Cookie': `bpgc=${good}; Max-Age=5184000; Path=/; HttpOnly; Secure; SameSite=Lax` });
+        return res.end();
+      }
+      return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>BPGC today</title>
+<style>body{font:17px system-ui,sans-serif;max-width:400px;margin:0 auto;padding:32px 16px;background:#f4f6f4;color:#1b2a1e}@media (prefers-color-scheme:dark){body{background:#121613;color:#e4ece5}}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #9aa;margin-top:10px}button{background:#1f8f3a;color:#fff;border:0;font-weight:700}</style>
+<h2>BPGC tee booking</h2>${given ? '<p style="color:#c0392b">Wrong password. Try again.</p>' : ''}
+<form method="post"><input type="password" name="pw" placeholder="Page password" autocomplete="current-password" autofocus><button>Open</button></form>`, 'text/html; charset=utf-8');
     }
     const t = istParts();
     const play = new Date(Date.parse(`${t.date}T12:00:00+05:30`) + 7 * 864e5)
