@@ -221,10 +221,10 @@ function weekPage(res) {
     const date = new Date(base + i * 864e5).toISOString().slice(0, 10);
     const label = `<b style="font-size:20px">Golf ${fmtDay(noonIST(date) + 7 * 864e5, { weekday: 'short', day: 'numeric', month: 'short' })}</b><br><small>booking opens ${i === 0 ? 'tonight' : fmtDay(noonIST(date), { weekday: 'short', day: 'numeric', month: 'short' })}, 8:30 PM IST</small>`;
     if (playClosed(date)) return `<li class="red"><a href="/d/${date}">${label}<br><small>course closed</small></a></li>`;
-    return `<li class="${i === 0 ? 'green' : 'red'}"><a href="/d/${date}">${label}</a></li>`;
+    return `<li class="${i === 0 ? 'green' : 'red'}"><a href="/d/${date}">${label}${i === 0 ? '' : '<br><small>slots not open yet</small>'}</a></li>`;
   }).reverse().join('');
   const msg = now.mins < OPEN_FROM ? 'Come back here after 8:15 PM IST' : "Tonight's booking is over. Come back tomorrow after 8:15 PM IST";
-  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each date below is booked one week ahead, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: not yet, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
+  return send(res, 200, shell('BPGC week', `<p class="ban">${msg} (it is ${nowText()} IST now).</p><p class="info">Each date below is booked one week ahead, at 8:30 PM IST: <b>Session 3 (7:11-7:35)</b>, else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with ${partners}. Green: booking opens tonight. Red: slots not open yet, or course closed.</p><ul>${rows}</ul>`), 'text/html; charset=utf-8');
 }
 
 function dayPage(res, date) {
