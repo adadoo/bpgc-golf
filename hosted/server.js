@@ -323,14 +323,15 @@ http.createServer(async (req, res) => {
         // Prefer just the CAPTCHA picture (and its refresh button), so it shows as large as possible.
         const pic = [...modal.querySelectorAll('img,canvas')].find(e => /captcha/i.test(e.id + e.className + (e.src || '')) && e.offsetWidth)
           || [...modal.querySelectorAll('img,canvas')].find(e => e.offsetWidth > 60 && e.offsetHeight > 20);
-        const box = pic ? (pic.parentElement.offsetWidth < 500 ? pic.parentElement : pic) : modal;
+        const box = pic || modal;   // just the letters picture: our own big box replaces the site's input line
         box.scrollIntoView({ block: 'center' });
         const r = box.getBoundingClientRect();
         const x = Math.max(0, r.left), y = Math.max(0, r.top);
-        return { x: Math.max(0, x - 6), y: Math.max(0, y - 6), width: Math.min(innerWidth, r.right + 6) - Math.max(0, x - 6), height: Math.min(innerHeight, r.bottom + 6) - Math.max(0, y - 6) };
+        return { x: Math.max(0, x - 2), y: Math.max(0, y - 2), width: Math.min(innerWidth, r.right + 2) - Math.max(0, x - 2), height: Math.min(innerHeight, r.bottom + 2) - Math.max(0, y - 2) };
       }).catch(() => null);
       if (clip && (clip.width < 40 || clip.height < 20)) clip = null;
-      return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) }), 'image/jpeg');
+      if (clip) return send(res, 200, await page.screenshot({ type: 'png', clip }), 'image/png');   // crisp letters
+      return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 70 }), 'image/jpeg');
     }
     if (sub === '/state') {
       const captcha = await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false);

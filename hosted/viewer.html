@@ -14,10 +14,14 @@
 input{flex:1;min-width:0;font:700 44px ui-monospace,monospace;letter-spacing:8px;padding:14px;height:84px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
-.cap #screen{image-rendering:auto;border:3px solid var(--warn)}
+.cap #screen{border:3px solid var(--warn);background:#fff;padding:6px}
+/* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
+.cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
+#screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
+.ready #screen,.ready #txtrow,.ready #hint,#status{animation:fadein .25s}
 .cap input{border-color:var(--warn)}.cap #hint{color:var(--warn);font-weight:700}
 #screen[hidden]{display:none}
-#status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap #status{display:none}
+#status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap.ready #status{display:none}
 .wrap:not(.cap) #txtrow,.wrap:not(.cap) #hint{display:none}
 #back{font-size:20px;margin-top:18px}.cap #back{display:none}
 #hint{font-size:18px;margin-top:8px}details{margin-top:14px}summary{font-size:13px;opacity:.7}
@@ -27,7 +31,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 <div class="wrap" id="wrap">
 <div id="status">Getting your booking ready...</div>
 <img id="screen" alt="CAPTCHA" hidden>
-<div class="row" id="txtrow"><input id="txt" placeholder="CAPTCHA" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<div class="row" id="txtrow"><input id="txt" placeholder="type here" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 <div id="hint">Waiting for the CAPTCHA...</div>
 <button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
 <p id="back"><a href="/">&larr; All days</a></p>
@@ -48,23 +52,32 @@ const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.scrollTo(0, 0);
 const post = a => fetch(base + '/act', {method:'POST', body: JSON.stringify(a)}).then(() => setTimeout(shot, 150));
-function shot(){ if (busy) return; busy = true; const i = new Image(); i.onload = () => { $('screen').src = i.src; busy = false; }; i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now(); }
+// Fetch a picture only when there is something to show: the CAPTCHA (once, then every 3 s in case
+// the club changes it), the final My Bookings page, or the page under "More controls".
+let capAt = 0, done = false;
+function shot(){
+  const want = captcha ? Date.now() - capAt > 3000 : (done || $('more').open);
+  if (busy || !want) return; busy = true;
+  const i = new Image();
+  i.onload = () => { $('screen').src = i.src; busy = false; if (captcha) { capAt = Date.now(); if (!$('wrap').classList.contains('ready')) { $('wrap').classList.add('ready'); focusTop(); } } };
+  i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now();
+}
 async function state(){
   try { const s = await (await fetch(base + '/state')).json();
     $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
-    if (s.captcha !== captcha) { captcha = s.captcha; $('wrap').classList.toggle('cap', captcha);
+    if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); shot();
       $('hint').textContent = captcha ? 'Type the 5 letters (case matters). They are sent automatically.' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
-      sentAt = 0; $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.join('\n');
     // Only the CAPTCHA picture is ever shown; otherwise a big plain-words status.
-    const done = /my-tee-booking/i.test(s.url);
+    done = /my-tee-booking/i.test(s.url);
     $('booknow').hidden = !(s.confirm && !captcha);
     $('screen').hidden = !captcha && !done && !$('more').open;   // the CAPTCHA, or the club's My Bookings at the end
     const last = (s.logs[s.logs.length - 1] || '').replace(/^\S+ (pm |am )?/, '');
-    $('status').textContent = s.signingIn || /login/i.test(s.url) ? 'Signing in to the club...'
+    $('status').textContent = captcha ? 'Loading the CAPTCHA...' : s.signingIn || /login/i.test(s.url) ? 'Signing in to the club...'
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
       : /Players added|Booking\.\.\./.test(last) ? 'Booking...'
