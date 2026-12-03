@@ -71,7 +71,7 @@ const linkUrl = () => `${process.env.RENDER_EXTERNAL_URL || ''}/b/${tokenFor(ist
 
 // ---------- browser ----------
 const logs = [];
-const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 60) logs.shift(); console.log(s); };
+const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 200) logs.shift(); console.log(s); };
 let clip = null;
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false, wanted = null;
 // armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
@@ -145,7 +145,7 @@ async function arm(reason, golfDate) {
       if (await onLoginPage()) { note('Not signed in. Sign in now, then press Start booking.'); whatsapp(`BPGC: the booking browser is NOT signed in. Open ${linkUrl()} and sign in, then press Start booking.`); return; }
     }
     await page.waitForFunction(() => typeof window.getTeeTimeBook === 'function' && window.jQuery, null, { timeout: 30000 });
-    await page.evaluate(`${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''});`);
+    await page.evaluate(`window.__golfHosted = true;\n${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''});`);
     running = golfDate || true;
     note('Booking script running. At 8:30 the CAPTCHA appears here: type it in the box.');
   } catch (e) { note(`Start failed: ${e.message}. Press Start booking to retry.`); }
@@ -340,7 +340,7 @@ http.createServer(async (req, res) => {
         lastViewerLogin = Date.now();
         login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
       }
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, logs: logs.slice(-8) }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
