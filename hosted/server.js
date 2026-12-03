@@ -340,7 +340,7 @@ http.createServer(async (req, res) => {
         lastViewerLogin = Date.now();
         login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
       }
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, logs: logs.slice(-8) }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs: logs.slice(-8) }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;

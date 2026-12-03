@@ -81,7 +81,7 @@ async function state(){
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
       : /Players added|Booking\.\.\./.test(last) ? 'Booking...'
-      : s.armed && s.beforeOpen ? 'All set. The CAPTCHA appears here at 8:30 PM IST. Keep this screen open.'
+      : s.beforeOpen ? `Waiting for your slots for ${s.day} to open at 8:30 PM IST today.`
       : s.armed ? 'Waiting for the CAPTCHA...' : 'Getting your booking ready...';
   } catch {}
 }
