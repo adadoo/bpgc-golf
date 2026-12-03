@@ -33,10 +33,11 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .peek #stage{position:relative}.peek #over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:#000a;color:#fff;border-radius:8px}
 .peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
 .win #back,.win #more{display:none}
+#count{font:800 56px ui-monospace,monospace;text-align:center;margin:0 0 14px}#count[hidden]{display:none}
 </style></head><body>
 <div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
 <div class="wrap" id="wrap">
-<div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Getting your booking ready...</div><div id="spin"></div></div></div>
+<div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Getting your booking ready...</div><div id="count" hidden></div><div id="spin"></div></div></div>
 <div class="row" id="txtrow"><input id="txt" placeholder="type here" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 <div id="hint">Waiting for the CAPTCHA...</div>
 <button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
@@ -82,6 +83,9 @@ async function state(){
     $('screen').hidden = !captcha && !done && !(peek && $('screen').src);   // CAPTCHA, the waiting club page, or My Bookings at the end
     const last = (s.logs[s.logs.length - 1] || '').replace(/^\S+ (pm |am )?/, '');
     $('spin').hidden = done || captcha || s.confirm;
+    const left = 20 * 3600 + 30 * 60 - (hm * 60 + +s.ist.slice(6, 8));   // seconds until 8:30:00 PM IST
+    $('count').hidden = !(s.beforeOpen && !captcha && left > 0 && left <= 3600);
+    $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     $('status').textContent = captcha ? 'Loading the CAPTCHA...' : s.signingIn || /login/i.test(s.url) ? 'Signing in to the club...'
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
