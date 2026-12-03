@@ -28,11 +28,14 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #log{font:14px ui-monospace,monospace;white-space:pre-wrap;margin-top:8px;opacity:.85}
 #spin{width:56px;height:56px;margin:0 auto 8px;border:6px solid #1f8f3a33;border-top-color:#1f8f3a;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 #spin[hidden],.cap.ready #spin{display:none}
+/* Before 8:30 the club's own (not yet open) page shows, dimmed, under the waiting message. */
+#stage{display:flex;flex-direction:column}#over{order:-1}
+.peek #stage{position:relative}.peek #over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:#000a;color:#fff;border-radius:8px}
+.peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
 </style></head><body>
 <div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
 <div class="wrap" id="wrap">
-<div id="status">Getting your booking ready...</div><div id="spin"></div>
-<img id="screen" alt="CAPTCHA" hidden>
+<div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Getting your booking ready...</div><div id="spin"></div></div></div>
 <div class="row" id="txtrow"><input id="txt" placeholder="type here" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 <div id="hint">Waiting for the CAPTCHA...</div>
 <button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
@@ -50,12 +53,12 @@ window.scrollTo(0, 0);
 const post = a => fetch(base + '/act', {method:'POST', body: JSON.stringify(a)}).then(() => setTimeout(shot, 150));
 // Fetch a picture only when there is something to show: the CAPTCHA (once, then every 3 s in case
 // the club changes it), the final My Bookings page, or the page under "More controls".
-let capAt = 0, done = false;
+let capAt = 0, done = false, peek = false, peekAt = 0;
 function shot(){
-  const want = captcha ? Date.now() - capAt > 3000 : done;
+  const want = captcha ? Date.now() - capAt > 3000 : done || (peek && Date.now() - peekAt > 5000);
   if (busy || !want) return; busy = true;
   const i = new Image();
-  i.onload = () => { $('screen').src = i.src; busy = false; if (captcha) { capAt = Date.now(); if (!$('wrap').classList.contains('ready')) { $('wrap').classList.add('ready'); focusTop(); } } };
+  i.onload = () => { $('screen').src = i.src; busy = false; if (peek) peekAt = Date.now(); if (captcha) { capAt = Date.now(); if (!$('wrap').classList.contains('ready')) { $('wrap').classList.add('ready'); focusTop(); } } };
   i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now();
 }
 async function state(){
@@ -68,10 +71,12 @@ async function state(){
       sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.join('\n');
-    // Only the CAPTCHA picture is ever shown; otherwise a big plain-words status.
+    // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
     done = /my-tee-booking/i.test(s.url);
     $('booknow').hidden = !(s.confirm && !captcha);
-    $('screen').hidden = !captcha && !done;   // the CAPTCHA, or the club's My Bookings at the end
+    peek = !captcha && !done && !s.confirm && s.beforeOpen && s.armed && /tee-booking/i.test(s.url);
+    $('wrap').classList.toggle('peek', peek);
+    $('screen').hidden = !captcha && !done && !(peek && $('screen').src);   // CAPTCHA, the waiting club page, or My Bookings at the end
     const last = (s.logs[s.logs.length - 1] || '').replace(/^\S+ (pm |am )?/, '');
     $('spin').hidden = done || captcha || s.confirm;
     $('status').textContent = captcha ? 'Loading the CAPTCHA...' : s.signingIn || /login/i.test(s.url) ? 'Signing in to the club...'
