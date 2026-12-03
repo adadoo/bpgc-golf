@@ -90,7 +90,6 @@ async function state(){
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
       : /Players added|Booking\.\.\./.test(last) ? 'Booking...'
-      : !$('count').hidden ? 'Waiting for slots to open'
       : 'Waiting for the CAPTCHA...';
   } catch {}
 }
