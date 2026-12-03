@@ -1,24 +1,23 @@
-# Wakes the hosted booking browsers before the 8:15 PM IST sign-in.
-# GitHub's schedule can run 10+ minutes late, so it starts at 7:55 and pings several times.
-# Once awake, each server keeps itself awake until 8:50 PM IST. No secrets here.
+# Wakes Sham's hosted booking browser before the 8:15 PM IST sign-in.
+# Started at 7:55 PM IST by cron-job.org (reliable) and by GitHub's own schedule (backup, often late).
+# Uses a real browser: Render ignores plain pings to a sleeping free service.
+# Once awake, the server keeps itself awake until 8:50 PM IST. No secrets here.
 name: wake-booking-browsers
 on:
   schedule:
     - cron: '25 14 * * *'   # 7:55 PM IST
-    - cron: '30 14 * * *'   # 8:00 PM IST
-    - cron: '33 14 * * *'   # 8:03 PM IST
-    - cron: '37 14 * * *'   # 8:07 PM IST
-    - cron: '41 14 * * *'   # 8:11 PM IST
-  workflow_dispatch: {}
+    - cron: '35 14 * * *'   # 8:05 PM IST
+  workflow_dispatch:
+    inputs:
+      host:
+        description: Render service name
+        default: bpgc-golf-sham
 jobs:
-  ping:
+  wake:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        host: [bpgc-golf-sham]   # only Sham is used; the others stay asleep to save free hours
+    timeout-minutes: 8
     steps:
-      - run: |
-          for i in 1 2 3 4 5 6; do
-            curl -fsS --max-time 90 https://${{ matrix.host }}.onrender.com/healthz && break
-            sleep 20
-          done
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github/scripts }
+      - run: npm i --no-save --silent playwright-core@1.49.1
+      - run: node .github/scripts/wake.mjs "${{ inputs.host || 'bpgc-golf-sham' }}"
