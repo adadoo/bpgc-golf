@@ -74,7 +74,7 @@ async function state(){
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
       sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
-    $('log').textContent = s.logs.join('\n');
+    $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
     done = /my-tee-booking/i.test(s.url);
     $('booknow').hidden = !(s.confirm && !captcha);
