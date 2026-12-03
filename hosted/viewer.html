@@ -79,7 +79,7 @@ async function state(){
     $('booknow').hidden = !(s.confirm && !captcha);
     $('screen').hidden = !captcha && !done && !$('more').open;   // the CAPTCHA, or the club's My Bookings at the end
     const last = (s.logs[s.logs.length - 1] || '').replace(/^\S+ (pm |am )?/, '');
-    $('spin').hidden = done || (s.confirm && !captcha);
+    $('spin').hidden = done || captcha || s.confirm;
     $('status').textContent = captcha ? 'Loading the CAPTCHA...' : s.signingIn || /login/i.test(s.url) ? 'Signing in to the club...'
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
