@@ -32,7 +32,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #stage{display:flex;flex-direction:column}#over{order:-1}
 .peek #stage{position:relative}.peek #over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:#000c;color:#fff;border-radius:8px}
 .peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
-.win #back,.win #more{display:none}
+.win #back,.cap #more{display:none}.win #more summary{pointer-events:none;list-style:none}
 #count{font:800 56px ui-monospace,monospace;text-align:center;margin:0 0 14px}#count[hidden]{display:none}
 </style></head><body>
 <div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
@@ -67,7 +67,8 @@ async function state(){
   try { const s = await (await fetch(base + '/state')).json();
     $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
     const hm = +s.ist.slice(0, 2) * 60 + +s.ist.slice(3, 5);   // 8:15-8:35 PM IST: booking screen only
-    $('wrap').classList.toggle('win', hm >= 20 * 60 + 15 && hm < 20 * 60 + 35);
+    const win = hm >= 20 * 60 + 15 && hm < 20 * 60 + 35;
+    $('wrap').classList.toggle('win', win); if (win) $('more').open = true;   // logs shown open beneath, not on the CAPTCHA screen
     if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); shot();
       $('hint').textContent = captcha ? 'Type the 5 letters (case matters). They are sent automatically.' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
