@@ -62,6 +62,13 @@ function shot(){
   i.onload = () => { $('screen').src = i.src; busy = false; if (peek) peekAt = Date.now(); if (captcha) { capAt = Date.now(); if (!$('wrap').classList.contains('ready')) { $('wrap').classList.add('ready'); focusTop(); } } };
   i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now();
 }
+// After Book was pressed: the club's own message, if it showed one (e.g. an error), instead of looping silently.
+const clubMsg = logs => {
+  const i = logs.map(l => /Starting booking/.test(l)).lastIndexOf(true), j = logs.map(l => /Players added/.test(l)).lastIndexOf(true);
+  if (j < 0 || j < i) return '';
+  const m = logs.slice(j).reverse().map(l => (l.match(/says: (.+)$/) || [])[1]).find(x => x && x !== 'nothing');
+  return m || '';
+};
 async function state(){
   try { const s = await (await fetch(base + '/state')).json();
     $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
@@ -89,7 +96,8 @@ async function state(){
     $('status').textContent = captcha ? 'Waiting for the CAPTCHA...'
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
-      : /Players added|Booking\.\.\./.test(last) ? 'Booking...'
+      : clubMsg(s.logs) ? `The club says: ${clubMsg(s.logs)}`
+      : /Players added|Booking\.\.\.|Club (reply|page)/.test(last) ? 'Booking...'
       : 'Waiting for the CAPTCHA...';
   } catch {}
 }
