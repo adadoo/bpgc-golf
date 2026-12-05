@@ -111,6 +111,8 @@ async function state(){
       : 'Waiting for the CAPTCHA...';
   } catch {}
 }
+// iPhones only open the keyboard after a real tap: while the CAPTCHA is up, a tap ANYWHERE puts the cursor in the boxes.
+document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt') { e.preventDefault(); focusTop(); } }, {passive: false});
 $('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
   const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
