@@ -363,12 +363,14 @@ http.createServer(async (req, res) => {
     }
     if (sub === '/state') {
       const captcha = await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false);
+      // How many letters this CAPTCHA has (only the count, never the letters), so the viewer sends at the right moment.
+      const captchaLen = captcha ? await page.evaluate(() => { try { return (window.$ && $.session && ($.session.get('captcha') || '').length) || 0; } catch { return 0; } }).catch(() => 0) : 0;
       // Someone is watching and the club logged us out: sign in for them (never show the login form).
       if (!captcha && !busy && !loginP && HAS_LOGIN && Date.now() - lastViewerLogin > 60e3 && await onLoginPage()) {
         lastViewerLogin = Date.now();
         login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
       }
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, booking: booking(), confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, captchaLen, clip, armed: !!running, signingIn: !!loginP, booking: booking(), confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
