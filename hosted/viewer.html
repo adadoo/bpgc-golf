@@ -19,7 +19,12 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
 #screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
 .ready #screen,.ready #txtrow,.ready #hint,#status{animation:fadein .25s}
-.cap input{border-color:var(--warn)}.cap #hint{color:var(--warn);font-weight:700}
+.cap input{border-color:var(--warn)}
+#txtrow{position:relative}#boxes{display:flex;gap:8px;width:100%;pointer-events:none}
+#boxes span{flex:1;height:84px;display:flex;align-items:center;justify-content:center;font:700 44px ui-monospace,monospace;border:3px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+.cap #boxes span{border-color:var(--warn)}#boxes span.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
+#boxes span.now:empty::after{content:'';width:4px;height:52px;background:var(--fg);animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+#txt{position:absolute;inset:0;width:100%;height:100%;color:transparent;caret-color:transparent;background:transparent;border:0;font-size:16px;letter-spacing:0;padding:0;outline:none}.cap #hint{color:var(--warn);font-weight:700}
 #screen[hidden]{display:none}
 #status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap.ready #status{display:none}
 .wrap:not(.cap) #txtrow,.wrap:not(.cap) #hint{display:none}
@@ -39,7 +44,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 <div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
 <div class="wrap" id="wrap">
 <div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Waiting for the CAPTCHA...</div><div id="count" hidden></div><div id="spin"></div></div></div>
-<div class="row" id="txtrow"><input id="txt" placeholder="type here" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<div class="row" id="txtrow"><div id="boxes"></div><input id="txt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="CAPTCHA letters"></div>
 <div id="hint">Waiting for the CAPTCHA...</div>
 <button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
 <p id="back"><a href="/">&larr; All days</a></p>
@@ -110,6 +115,10 @@ $('screen').addEventListener('click', e => { const r = e.target.getBoundingClien
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
 const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) sentAt = Date.now(); };
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
+const boxes = () => { const v = $('txt').value, b = $('boxes'); $('txt').maxLength = capLen; if (b.children.length !== capLen) b.innerHTML = '<span></span>'.repeat(capLen);
+  [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, capLen - 1)); }); };
+$('txt').addEventListener('input', boxes);
+setInterval(boxes, 400); boxes();
 $('txt').addEventListener('input', () => { if (captcha && $('txt').value.length === capLen) sendTxt(); });
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => post({t:'key', k:b.dataset.k}));
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => post({t:'scroll', dy:+b.dataset.s}));
