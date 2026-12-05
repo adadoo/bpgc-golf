@@ -14,7 +14,7 @@
 input{flex:1;min-width:0;font:700 44px ui-monospace,monospace;letter-spacing:8px;padding:14px;height:84px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
-.cap #screen{border:3px solid var(--warn);background:#fff;padding:6px}
+.cap #screen{border:3px solid var(--warn);border-radius:10px;background:#fff;padding:0;image-rendering:auto}.cap #txtrow{margin-top:10px}
 /* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
 #screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
