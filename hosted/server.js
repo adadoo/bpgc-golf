@@ -73,6 +73,8 @@ const linkUrl = () => `${process.env.RENDER_EXTERNAL_URL || ''}/b/${tokenFor(ist
 const logs = [];
 const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 200) logs.shift(); console.log(s); };
 let clip = null;
+let bookingAt = 0;   // set when Book is pressed; nothing else may touch the page for 60 s
+const booking = () => Date.now() - bookingAt < 60e3;
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false, wanted = null;
 // armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
@@ -88,13 +90,15 @@ async function startBrowser() {
   });
   page = await ctx.newPage();
   page.on('console', m => { const t = m.text(); if (!t.startsWith('[golf]')) return; note(t.replace(/^\[golf\] \S+ /, ''));
-    if (/Players added/.test(t)) [4000, 10000].forEach(ms => setTimeout(clubSays, ms)); });
+    if (/Players added/.test(t)) { bookingAt = Date.now(); [4000, 10000].forEach(ms => setTimeout(clubSays, ms)); } });
   // Every reply from the club to a booking action (not the tee-sheet polling), so a failed booking shows why.
   page.on('response', async r => {
     const q = r.request(), url = r.url();
     if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember|Login/i.test(url)) return;
     const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
     note(`Club reply ${r.status()} ${url.replace(SITE, '').split('?')[0]}: ${body}`);
+    // The club answered the booking: unlock unless it is moving on to My Bookings (Booked / Waiting).
+    if (/PostData/i.test(url) && !/Booked|Waiting/.test(body)) setTimeout(() => { bookingAt = 0; }, 1500);
   });
   page.on('dialog', d => { note(`Site dialog: ${d.message()}`); d.accept().catch(() => {}); });
   page.on('framenavigated', f => {
@@ -109,6 +113,7 @@ async function startBrowser() {
       }, 3000);
     }
     running = false;
+    if (/my-tee-booking/i.test(f.url())) bookingAt = 0;
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
   // Sign in straight away (user's choice), so a tapped day goes straight to the CAPTCHA.
@@ -157,7 +162,7 @@ async function armSoon(reason, golfDate) {
   if (wanted === golfDate) return arm(reason, golfDate);
 }
 async function arm(reason, golfDate) {
-  if (busy) return; busy = true;
+  if (busy || booking()) return; busy = true;
   try {
     note(`Starting booking (${reason}).`);
     if (reason === '8:16 PM IST') armedOn = istParts().date;
@@ -306,6 +311,7 @@ async function dayPage(res, g) {
     if (isOpen()) return go();                     // 8:15-8:30: the 8:16 auto-start handles tonight's 7th day
     return info(`Slots for this day open tonight at 8:30 PM IST. Come back here after 8:15 PM IST (it is ${nowText()} IST now).`);
   }
+  if (booking()) return go();                    // a booking is being made: just show it
   wanted = g;
   if (running !== g) armSoon(`day ${g}`, g);       // opens the session; the CAPTCHA appears on the next screen
   return go();
@@ -362,11 +368,13 @@ http.createServer(async (req, res) => {
         lastViewerLogin = Date.now();
         login().then(ok => ok && page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}));
       }
-      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs }), 'application/json');
+      return send(res, 200, JSON.stringify({ ist: istParts().time, url: page.url(), captcha, clip, armed: !!running, signingIn: !!loginP, booking: booking(), confirm: /READY: waiting for you to confirm/.test(logs[logs.length - 1] || ''), beforeOpen: istParts().mins < 20 * 60 + 30 && !wanted, day: fmtDay(noonIST(wanted || (typeof running === 'string' ? running : golfOf(istParts().date))), { weekday: 'short', day: 'numeric', month: 'short' }), logs }), 'application/json');
     }
     if (sub === '/act' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
-      await act(JSON.parse(b || '{}'));
+      const a = JSON.parse(b || '{}');
+      if (booking() && a.t !== 'confirm') return send(res, 200, 'busy booking');   // locked while the club books
+      await act(a);
       return send(res, 200, 'ok');
     }
   } catch (e) { return send(res, 500, e.message); }

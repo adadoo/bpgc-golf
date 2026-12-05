@@ -34,6 +34,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
 .win #back,.cap #more{display:none}#more{margin-top:16px}#logh{font-size:15px;font-weight:700;opacity:.7}
 #count{font:800 56px ui-monospace,monospace;text-align:center;margin:0 0 14px}#count[hidden]{display:none}
+.lock #back,.lock #txtrow,.lock #hint,.lock #booknow{display:none}.lock #screen{pointer-events:none}
 </style></head><body>
 <div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
 <div class="wrap" id="wrap">
@@ -84,6 +85,8 @@ async function state(){
     $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
     done = /my-tee-booking/i.test(s.url);
+    // CAPTCHA accepted and Book pressed: lock the screen until the club answers.
+    $('wrap').classList.toggle('lock', !!s.booking && !done);
     $('booknow').hidden = !(s.confirm && !captcha);
     peek = !captcha && !done && !s.confirm && s.beforeOpen && s.armed && /tee-booking/i.test(s.url);
     $('wrap').classList.toggle('peek', peek);
@@ -96,6 +99,7 @@ async function state(){
     $('status').textContent = captcha ? 'Waiting for the CAPTCHA...'
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
+      : s.booking && !clubMsg(s.logs) ? 'Booking... please wait'
       : clubMsg(s.logs) ? `The club says: ${clubMsg(s.logs)}`
       : /Players added|Booking\.\.\.|Club (reply|page)/.test(last) ? 'Booking...'
       : 'Waiting for the CAPTCHA...';
