@@ -87,10 +87,19 @@ async function startBrowser() {
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
   });
   page = await ctx.newPage();
-  page.on('console', m => { const t = m.text(); if (t.startsWith('[golf]')) note(t.replace(/^\[golf\] \S+ /, '')); });
+  page.on('console', m => { const t = m.text(); if (!t.startsWith('[golf]')) return; note(t.replace(/^\[golf\] \S+ /, ''));
+    if (/Players added/.test(t)) [4000, 10000].forEach(ms => setTimeout(clubSays, ms)); });
+  // Every reply from the club to a booking action (not the tee-sheet polling), so a failed booking shows why.
+  page.on('response', async r => {
+    const q = r.request(), url = r.url();
+    if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember|Login/i.test(url)) return;
+    const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+    note(`Club reply ${r.status()} ${url.replace(SITE, '').split('?')[0]}: ${body}`);
+  });
   page.on('dialog', d => { note(`Site dialog: ${d.message()}`); d.accept().catch(() => {}); });
   page.on('framenavigated', f => {
     if (f !== page.mainFrame()) return;
+    if (running) note(`Club page changed to ${f.url().replace(SITE, '') || '/'}`);
     const t = istParts();
     if (armedOn === t.date && /my-tee-booking/i.test(f.url()) && sent.result !== t.date) {
       sent.result = t.date;
@@ -105,6 +114,19 @@ async function startBrowser() {
   // Sign in straight away (user's choice), so a tapped day goes straight to the CAPTCHA.
   if (await onLoginPage() && !(await login())) note('Browser ready, but not signed in.');
   else note('Browser ready.');
+}
+
+// What the club is showing (messages, errors, open dialogs), written to the logs.
+async function clubSays() {
+  if (!page) return;
+  const t = await page.evaluate(() => {
+    const vis = e => !!(e.offsetWidth || e.offsetHeight);
+    const sel = '#messageModel, #messageCaptchaModel, .modal.show .text-danger, .modal.in .text-danger, .alert, .swal2-popup, .sweet-alert, .toast, .toast-message, .error, .validation-summary-errors, [id*=lbl][id*=Msg], [id*=Error]';
+    const msgs = [...document.querySelectorAll(sel)].filter(vis).map(e => e.innerText.trim()).filter(Boolean);
+    const modal = [...document.querySelectorAll('.modal')].filter(vis).map(e => e.id || 'modal');
+    return `${location.pathname} | open: ${modal.join(',') || 'none'} | says: ${[...new Set(msgs)].join(' / ').slice(0, 300) || 'nothing'}`;
+  }).catch(e => `could not read page (${e.message.split('\n')[0]})`);
+  note(`Club page: ${t}`);
 }
 
 const onLoginPage = async () => {
@@ -138,7 +160,7 @@ async function arm(reason, golfDate) {
   if (busy) return; busy = true;
   try {
     note(`Starting booking (${reason}).`);
-    if (reason !== 'button' && !golfDate) armedOn = istParts().date;
+    if (reason === '8:16 PM IST') armedOn = istParts().date;
     await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     if (await onLoginPage()) {
       if (await login()) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
@@ -191,7 +213,7 @@ setInterval(async () => {
     sent.link = t.date;
     whatsapp(`BPGC booking: your link for today. Keep it open; at 8:30 PM IST type the CAPTCHA there.\n${linkUrl()}`);
   }
-  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) { wanted = null; return arm('8:16 PM IST'); }
+  if (t.mins >= ARM_AT && t.mins < WINDOW[1] && armedOn !== t.date) { wanted = null; return arm('8:16 PM IST', golfOf(t.date)); }
   if (running && sent.captcha !== t.date && await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false)) {
     sent.captcha = t.date;
     whatsapp(`CAPTCHA IS UP. Type it now: ${linkUrl()}`);
