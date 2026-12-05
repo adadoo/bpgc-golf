@@ -92,7 +92,7 @@ async function startBrowser() {
   // Every reply from the club to a booking action (not the tee-sheet polling), so a failed booking shows why.
   page.on('response', async r => {
     const q = r.request(), url = r.url();
-    if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember/i.test(url)) return;
+    if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember|Login/i.test(url)) return;
     const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
     note(`Club reply ${r.status()} ${url.replace(SITE, '').split('?')[0]}: ${body}`);
   });
