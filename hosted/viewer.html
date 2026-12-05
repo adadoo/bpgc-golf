@@ -111,7 +111,8 @@ async function state(){
       : 'Waiting for the CAPTCHA...';
   } catch {}
 }
-$('screen').addEventListener('click', e => { const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
+$('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
+  const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
 const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) sentAt = Date.now(); };
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
