@@ -121,7 +121,7 @@ async function clubSays() {
   if (!page) return;
   const t = await page.evaluate(() => {
     const vis = e => !!(e.offsetWidth || e.offsetHeight);
-    const sel = '.modal.show .text-danger, .modal.in .text-danger, .alert, .swal2-popup, .sweet-alert, .toast, .toast-message, .error, .validation-summary-errors, [id*=lbl][id*=Msg], [id*=Error]';
+    const sel = '#messageModel, #messageCaptchaModel, .modal.show .text-danger, .modal.in .text-danger, .alert, .swal2-popup, .sweet-alert, .toast, .toast-message, .error, .validation-summary-errors, [id*=lbl][id*=Msg], [id*=Error]';
     const msgs = [...document.querySelectorAll(sel)].filter(vis).map(e => e.innerText.trim()).filter(Boolean);
     const modal = [...document.querySelectorAll('.modal')].filter(vis).map(e => e.id || 'modal');
     return `${location.pathname} | open: ${modal.join(',') || 'none'} | says: ${[...new Set(msgs)].join(' / ').slice(0, 300) || 'nothing'}`;
