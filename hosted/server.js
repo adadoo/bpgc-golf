@@ -75,6 +75,7 @@ const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.
 let clip = null;
 let bookingAt = 0;   // set when Book is pressed; nothing else may touch the page for 60 s
 const booking = () => Date.now() - bookingAt < 60e3;
+const rearms = {};
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false, wanted = null;
 // armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
@@ -112,8 +113,15 @@ async function startBrowser() {
         whatsapp(`BPGC booking finished. ${logs.slice(-2).join(' / ')}\nMy Bookings: ${txt}`);
       }, 3000);
     }
+    // The booking script lives inside the club page: if that page changes by itself during the race
+    // (5 Dec 8:30:01 it did, and the CAPTCHA vanished), start the booking again straight away.
+    const was = running, mine = /my-tee-booking/i.test(f.url());
     running = false;
-    if (/my-tee-booking/i.test(f.url())) bookingAt = 0;
+    if (mine) bookingAt = 0;
+    if (typeof was === 'string' && !mine && !busy && t.mins >= ARM_AT && t.mins < WINDOW[1] && (rearms[t.date] = (rearms[t.date] || 0) + 1) <= 6) {
+      note('The club page reloaded. Starting the booking again...');
+      setTimeout(() => { wanted = null; arm('restart after reload', was); }, 1000);
+    }
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
   // Sign in straight away (user's choice), so a tapped day goes straight to the CAPTCHA.
@@ -376,6 +384,7 @@ http.createServer(async (req, res) => {
       let b = ''; for await (const c of req) b += c;
       const a = JSON.parse(b || '{}');
       if (booking() && a.t !== 'confirm') return send(res, 200, 'busy booking');   // locked while the club books
+      if (running && !['captcha', 'confirm'].includes(a.t)) return send(res, 200, 'busy waiting');   // stray taps must not move the club page while the script waits
       await act(a);
       return send(res, 200, 'ok');
     }
