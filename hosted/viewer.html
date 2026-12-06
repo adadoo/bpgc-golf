@@ -38,6 +38,9 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #stage{display:flex;flex-direction:column}#over{order:-1}
 .peek #stage{position:relative}.peek #over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:#000c;color:#fff;border-radius:8px}
 .peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
+/* Locked (letters sent, waiting for the club): grey everything out under a dark veil with the spinner. */
+.lock #stage{position:relative;min-height:220px}.lock #over{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;background:#000b;color:#fff;border-radius:10px}
+.lock #status{display:block!important;font-size:24px;padding:16px}.lock #spin{display:block!important;border-color:#fff4;border-top-color:#fff}.lock #screen{filter:grayscale(1)}
 .win #back,.cap #more{display:none}#more{margin-top:16px}#logh{font-size:15px;font-weight:700;opacity:.7}
 #count{font:800 56px ui-monospace,monospace;text-align:center;margin:0 0 14px}#count[hidden]{display:none}
 .lock #back,.lock #txtrow,.lock #hint,.lock #booknow{display:none}.lock #screen{pointer-events:none}
@@ -108,7 +111,7 @@ async function state(){
     const left = 20 * 3600 + 30 * 60 - (hm * 60 + +s.ist.slice(6, 8));   // seconds until 8:30:00 PM IST
     $('count').hidden = !(s.beforeOpen && !captcha && left > 0 && left <= 3600);
     $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    $('spin').hidden = done || captcha || s.confirm || !$('count').hidden;   // the countdown replaces the spinner
+    $('spin').hidden = !$('wrap').classList.contains('lock') && (done || captcha || s.confirm || !$('count').hidden);   // the countdown replaces the spinner
     $('status').textContent = captcha ? (sentAt ? 'Checking the letters...' : 'Waiting for the CAPTCHA...')
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
