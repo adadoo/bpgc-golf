@@ -14,18 +14,18 @@
 input{flex:1;min-width:0;font:700 44px ui-monospace,monospace;letter-spacing:8px;padding:14px;height:84px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
-.cap #screen{border:3px solid var(--warn);border-radius:10px;background:#fff;padding:0;image-rendering:auto}.cap #txtrow{margin-top:10px}
+.cap #screen{border:2px solid var(--line);border-radius:10px;background:#fff;padding:0;image-rendering:auto}.cap #txtrow{margin-top:10px}
 #newcap{display:none;width:100%;margin-top:14px;font:700 24px system-ui;padding:16px;border:2px solid var(--line);border-radius:10px}.cap #newcap{display:block}.cap:not(.ready) #newcap,.lock #newcap{display:none}
 /* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
 #screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
 .ready #screen,.ready #txtrow,.ready #hint,#status{animation:fadein .25s}
-.cap input{border-color:var(--warn)}
+.cap input{border-color:var(--line)}
 #txtrow{position:relative}#boxes{display:flex;gap:8px;width:100%;pointer-events:none}
 #boxes span{flex:1;height:84px;display:flex;align-items:center;justify-content:center;font:700 44px ui-monospace,monospace;border:3px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
-.cap #boxes span{border-color:var(--warn)}#boxes span.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
+#boxes span.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
 #boxes span.now:empty::after{content:'';width:4px;height:52px;background:var(--fg);animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
-#txt{position:absolute;inset:0;width:100%;height:100%;color:transparent;caret-color:transparent;background:transparent;border:0;font-size:16px;letter-spacing:0;padding:0;outline:none}.cap #hint{color:var(--warn);font-weight:700}
+#txt{position:absolute;inset:0;width:100%;height:100%;color:transparent;caret-color:transparent;background:transparent;border:0;font-size:16px;letter-spacing:0;padding:0;outline:none}.cap #hint{color:var(--fg);font-weight:700;font-size:20px}
 #screen[hidden]{display:none}
 #status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap.ready #status{display:none}
 .wrap:not(.cap) #txtrow,.wrap:not(.cap) #hint{display:none}
@@ -89,7 +89,7 @@ async function state(){
     const pick = captcha && [...s.logs].reverse().map(l => l.match(/Session (\d) has (\d+) free/)).find(Boolean);
     $('target').innerHTML = pick ? `<b>${s.day} &middot; ${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}</b>` : window.barHTML;
     if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); shot();
-      $('hint').textContent = captcha ? `Type the ${capLen} letters (case matters). They are sent automatically.` : 'Waiting for the CAPTCHA...';
+      $('hint').textContent = captcha ? `Type the ${capLen} letters (case matters).` : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
       sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
