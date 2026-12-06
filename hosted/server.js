@@ -265,6 +265,10 @@ async function act(a) {
       // The player typed it: from now on this booking may go ahead.
       return page.evaluate(() => { window.__golfTyped = true; if (window.__golfConfirm) setTimeout(window.__golfConfirm, 300); });
     }
+    case 'newcap': return page.evaluate(() => {   // same as the club's own refresh button next to its CAPTCHA
+      if (window.Helper && Helper.getCaptcha) Helper.getCaptcha('canvas');
+      const t = document.getElementById('txtCaptcha'); if (t) t.value = '';
+    });
     case 'confirm': return page.evaluate(() => { window.__golfTyped = true; if (window.__golfConfirm) window.__golfConfirm(); });
     case 'home': return page.goto(SITE, { waitUntil: 'domcontentloaded' });
     case 'tee': return page.goto(`${SITE}/tee-booking`, { waitUntil: 'domcontentloaded' });
@@ -397,7 +401,7 @@ http.createServer(async (req, res) => {
       let b = ''; for await (const c of req) b += c;
       const a = JSON.parse(b || '{}');
       if (booking() && a.t !== 'confirm') return send(res, 200, 'busy booking');   // locked while the club books
-      if (running && !['captcha', 'confirm'].includes(a.t)) return send(res, 200, 'busy waiting');   // stray taps must not move the club page while the script waits
+      if (running && !['captcha', 'confirm', 'newcap'].includes(a.t)) return send(res, 200, 'busy waiting');   // stray taps must not move the club page while the script waits
       await act(a);
       return send(res, 200, 'ok');
     }

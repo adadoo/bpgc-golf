@@ -15,6 +15,7 @@ input{flex:1;min-width:0;font:700 44px ui-monospace,monospace;letter-spacing:8px
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cap #screen{border:3px solid var(--warn);border-radius:10px;background:#fff;padding:0;image-rendering:auto}.cap #txtrow{margin-top:10px}
+#newcap{display:none;width:100%;margin-top:14px;font:700 24px system-ui;padding:16px;border:2px solid var(--line);border-radius:10px}.cap #newcap{display:block}.cap:not(.ready) #newcap,.lock #newcap{display:none}
 /* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
 #screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -46,6 +47,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 <div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Waiting for the CAPTCHA...</div><div id="count" hidden></div><div id="spin"></div></div></div>
 <div class="row" id="txtrow"><div id="boxes"></div><input id="txt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="CAPTCHA letters"></div>
 <div id="hint">Waiting for the CAPTCHA...</div>
+<button id="newcap" type="button">&#x21bb; New letters</button>
 <button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
 <p id="back"><a href="/">&larr; All days</a></p>
 <div id="more"><div id="logh">System logs</div><div id="log"></div></div></div>
@@ -116,7 +118,7 @@ async function state(){
   } catch {}
 }
 // iPhones only open the keyboard after a real tap: while the CAPTCHA is up, a tap ANYWHERE puts the cursor in the boxes.
-document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt') { e.preventDefault(); focusTop(); } }, {passive: false});
+document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt' && !e.target.closest('button,a')) { e.preventDefault(); focusTop(); } }, {passive: false});
 $('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
   const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
@@ -129,6 +131,7 @@ setInterval(boxes, 400); boxes();
 $('txt').addEventListener('input', () => { if (captcha && $('txt').value.length === capLen) sendTxt(); });
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => post({t:'key', k:b.dataset.k}));
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => post({t:'scroll', dy:+b.dataset.s}));
+$('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); capAt = 0; setTimeout(shot, 300); focusTop(); };
 $('booknow').onclick = () => { $('booknow').hidden = true; post({t:'confirm'}); };
 document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post({t:b.dataset.a}));
 // Keep the phone screen on while waiting for 8:30.
