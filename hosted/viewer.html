@@ -27,7 +27,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #boxes span.now:empty::after{content:'';width:4px;height:52px;background:var(--fg);animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 #txt{position:absolute;inset:0;width:100%;height:100%;color:transparent;caret-color:transparent;background:transparent;border:0;font-size:16px;letter-spacing:0;padding:0;outline:none}.cap #hint{color:var(--fg);font-weight:700;font-size:20px}
 #screen[hidden]{display:none}
-#status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap.ready #status{display:none}
+#status{font:700 26px system-ui;line-height:1.3;padding:28px 8px;text-align:center}.cap.ready #status{display:none}.cap.ready.lock #status{display:block}
 .wrap:not(.cap) #txtrow,.wrap:not(.cap) #hint{display:none}
 #back{font-size:20px;margin-top:18px}.cap #back{display:none}
 #hint{font-size:18px;margin-top:8px}details{margin-top:14px}summary{font-size:18px;opacity:.75}
@@ -98,7 +98,8 @@ async function state(){
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
     done = /my-tee-booking/i.test(s.url);
     // CAPTCHA accepted and Book pressed: lock the screen until the club answers.
-    $('wrap').classList.toggle('lock', !!s.booking && !done);
+    // Also locked from the moment the letters are sent until the club has checked them (about 2 s).
+    $('wrap').classList.toggle('lock', (!!s.booking && !done) || (captcha && !!sentAt));
     $('booknow').hidden = !(s.confirm && !captcha);
     peek = !captcha && !done && !s.confirm && s.beforeOpen && s.armed && /tee-booking/i.test(s.url);
     $('wrap').classList.toggle('peek', peek);
@@ -108,7 +109,7 @@ async function state(){
     $('count').hidden = !(s.beforeOpen && !captcha && left > 0 && left <= 3600);
     $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     $('spin').hidden = done || captcha || s.confirm || !$('count').hidden;   // the countdown replaces the spinner
-    $('status').textContent = captcha ? 'Waiting for the CAPTCHA...'
+    $('status').textContent = captcha ? (sentAt ? 'Checking the letters...' : 'Waiting for the CAPTCHA...')
       : done ? 'Done. Your bookings:'
       : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
       : s.booking && !clubMsg(s.logs) ? 'Booking... please wait'
@@ -122,7 +123,7 @@ document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt
 $('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
   const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
-const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) sentAt = Date.now(); };
+const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) { sentAt = Date.now(); $('wrap').classList.add('lock'); } };
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'); $('txt').maxLength = capLen; if (b.children.length !== capLen) b.innerHTML = '<span></span>'.repeat(capLen);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, capLen - 1)); }); };
