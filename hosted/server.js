@@ -95,7 +95,7 @@ async function startBrowser() {
   // Every reply from the club to a booking action (not the tee-sheet polling), so a failed booking shows why.
   page.on('response', async r => {
     const q = r.request(), url = r.url();
-    if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember|Login/i.test(url)) return;
+    if (q.method() !== 'POST' || !url.startsWith(SITE) || /GetTeeTimeBook|GetServerDate|GetAllActiveMember|Login|page-tee-my/i.test(url)) return;
     const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
     note(`Club reply ${r.status()} ${url.replace(SITE, '').split('?')[0]}: ${body}`);
     // The club answered the booking: unlock unless it is moving on to My Bookings (Booked / Waiting).
@@ -357,11 +357,24 @@ http.createServer(async (req, res) => {
         if (!c || !(c.offsetWidth || c.offsetHeight)) return null;
         const modal = c.closest('.modal-content') || c.closest('.modal-dialog') || document.body;
         // Prefer just the CAPTCHA picture (and its refresh button), so it shows as large as possible.
-        const pic = [...modal.querySelectorAll('img,canvas')].find(e => /captcha/i.test(e.id + e.className + (e.src || '')) && e.offsetWidth)
+        const pic = document.querySelector('#modalCaptcha canvas, canvas#canvas') || [...modal.querySelectorAll('img,canvas')].find(e => /captcha/i.test(e.id + e.className + (e.src || '')) && e.offsetWidth)
           || [...modal.querySelectorAll('img,canvas')].find(e => e.offsetWidth > 60 && e.offsetHeight > 20);
         const box = pic || modal;   // just the letters picture: our own big box replaces the site's input line
         box.scrollIntoView({ block: 'center' });
-        const r = box.getBoundingClientRect();
+        let r = box.getBoundingClientRect();
+        // The club draws small letters in the middle of a wide canvas: crop to where the ink is
+        // (only the area, never what the letters say), so the letters fill the phone width.
+        try {
+          if (box.tagName === 'CANVAS') {
+            const d = box.getContext('2d').getImageData(0, 0, box.width, box.height).data, W = box.width, H = box.height;
+            let x0 = W, x1 = -1, y0 = H, y1 = -1;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] > 0 && Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+            if (x1 > x0 + 20 && y1 > y0 + 8) {
+              const sx = (r.width - 2) / W, sy = (r.height - 2) / H, pad = 6;
+              r = { left: r.left + 1 + Math.max(0, x0 * sx - pad), top: r.top + 1 + Math.max(0, y0 * sy - pad), right: r.left + 1 + Math.min(W * sx, x1 * sx + pad), bottom: r.top + 1 + Math.min(H * sy, y1 * sy + pad) };
+            }
+          }
+        } catch {}
         const x = Math.max(0, r.left), y = Math.max(0, r.top);
         return { x: Math.max(0, x - 2), y: Math.max(0, y - 2), width: Math.min(innerWidth, r.right + 2) - Math.max(0, x - 2), height: Math.min(innerHeight, r.bottom + 2) - Math.max(0, y - 2) };
       }).catch(() => null);
