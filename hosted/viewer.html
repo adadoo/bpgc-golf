@@ -17,7 +17,7 @@ input{flex:1;min-width:0;font:700 44px ui-monospace,monospace;letter-spacing:8px
 button{font:600 14px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cap #screen{border:2px solid var(--line);border-radius:10px;background:#fff;padding:0;image-rendering:auto}.cap #txtrow{margin-top:10px}
-#newcap{display:none;width:100%;margin-top:14px;font:700 24px system-ui;padding:16px;border:2px solid var(--line);border-radius:10px}.cap #newcap{display:block}.cap:not(.ready) #newcap,.lock #newcap{display:none}
+#newcap{display:none;width:100%;margin-top:14px;font:700 24px system-ui;padding:16px;border:2px solid var(--line);border-radius:10px}.cap #newcap{display:block}.cap:not(.ready) #newcap{display:none}
 /* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
 .cap input{border-color:var(--line)}
@@ -43,10 +43,10 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .lock #status{display:block!important;font-size:24px;padding:16px}.lock #spin{display:block!important;border-color:#fff4;border-top-color:#fff}.lock #screen{filter:grayscale(1)}
 .win #back,.cap #more{display:none}#more{margin-top:16px}#logh{font-size:15px;font-weight:700;opacity:.7}
 #count{font:800 56px ui-monospace,monospace;text-align:center;margin:0 0 14px}#count[hidden]{display:none}
-.lock #back,.lock #txtrow,.lock #hint,.lock #booknow{display:none}.lock #screen{pointer-events:none}
+.lock #back,.lock:not(.cap) #txtrow,.lock:not(.cap) #hint,.lock #booknow{display:none}.lock #screen{pointer-events:none}
 
 /* Our own big keyboard for the CAPTCHA (the phone keyboard stays closed): digits, letters, a one-shot ⇧ (one capital), delete. */
-#kb{display:none;margin-top:12px;user-select:none;-webkit-user-select:none}.cap.ready #kb{display:block}.lock #kb{display:none!important}
+#kb{display:none;margin-top:12px;user-select:none;-webkit-user-select:none}.cap #kb{display:block}.cap:not(.ready) #kb{opacity:.35;pointer-events:none}.lock #kb,.lock #newcap{opacity:.35;pointer-events:none}.cap.lock #over{display:none!important}.cap.lock #screen{filter:none}.cap.lock #stage{min-height:0}.cap.lock #hint{display:flex;align-items:center;gap:12px;font-size:22px}.cap.lock #hint::before{content:'';flex:none;width:30px;height:30px;border:5px solid #1f8f3a33;border-top-color:#1f8f3a;border-radius:50%;animation:turn 1s linear infinite}.lock #boxes span.now{box-shadow:none;border-color:var(--line)}.lock #boxes span.now::after{display:none}
 #kb .r{display:flex;gap:5px;margin-bottom:6px}#kb button{flex:1;min-width:0;height:62px;padding:0;font:700 25px ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);touch-action:manipulation}
 #kb button:active{background:var(--accent);color:#fff}#kb .wide{flex:1.5;font:800 30px system-ui}#kb .on{background:var(--accent);color:#fff;border-color:var(--accent)}
 </style></head><body>
@@ -105,7 +105,7 @@ async function state(){
       $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
-      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
@@ -137,7 +137,8 @@ document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt
 $('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
   const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
-const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); $('txt').value=''; if (captcha) { sentAt = Date.now(); $('wrap').classList.add('lock'); } };
+const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); if (!captcha) { $('txt').value=''; return; }
+  sentAt = Date.now(); $('wrap').classList.add('lock'); $('hint').textContent = 'Checking the letters...'; };   // letters stay in the boxes; keys and New CAPTCHA go pale and stop working
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'); $('txt').maxLength = capLen; if (b.children.length !== capLen) b.innerHTML = '<span></span>'.repeat(capLen);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, capLen - 1)); }); };
