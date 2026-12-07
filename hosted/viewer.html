@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
 #bar{position:fixed;top:0;left:0;right:0;z-index:9;background:var(--accent);color:#fff;font-size:13px;line-height:1.3;padding:6px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center}
 /* While the CAPTCHA is up the green bar would cover the picture (and the phone keyboard pushes the page up), so it goes away and its text moves under the boxes. */
-body.capmode #bar{display:none}body.capmode .wrap{padding-top:10px}#capinfo{display:none;margin-top:10px;font:600 17px system-ui;color:var(--accent)}body.capmode #capinfo{display:block}
+body.capmode #bar{display:none}body.capmode .wrap{padding-top:10px}#capinfo{display:none;margin-top:14px;font:800 26px/1.25 system-ui;color:var(--accent)}#hint:empty{display:none}body.capmode #capinfo{display:block}
 #bar b{font-size:14px}#clock{font:600 13px ui-monospace,monospace;white-space:nowrap}
 .wrap{max-width:460px;margin:0 auto;padding:52px 12px 24px}
 #screen{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;display:block;touch-action:manipulation}
@@ -99,10 +99,10 @@ async function state(){
     // While the CAPTCHA is up, the bar says exactly which session this CAPTCHA books.
     if (!window.barHTML) window.barHTML = $('target').innerHTML;
     const pick = captcha && [...s.logs].reverse().map(l => l.match(/Session (\d) has (\d+) free/)).find(Boolean);
-    $('capinfo').innerHTML = pick ? `Booking ${s.day} &middot; ${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}` : '';
+    $('capinfo').innerHTML = pick ? `Booking ${s.day}<br>${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}` : '';
     $('target').innerHTML = pick ? `<b>${s.day} &middot; ${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}</b>` : window.barHTML;
     if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); document.body.classList.toggle('capmode', captcha); shot();
-      $('hint').textContent = captcha ? `Type the ${capLen} letters and numbers. Tap ⇧ for one capital.` : 'Waiting for the CAPTCHA...';
+      $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
       sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
