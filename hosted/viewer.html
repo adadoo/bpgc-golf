@@ -46,7 +46,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 .lock #back,.lock:not(.cap) #txtrow,.lock:not(.cap) #hint,.lock #booknow{display:none}.lock #screen{pointer-events:none}
 
 /* Our own big keyboard for the CAPTCHA (the phone keyboard stays closed): digits, letters, a one-shot ⇧ (one capital), delete. */
-#kb{display:none;margin-top:12px;user-select:none;-webkit-user-select:none}.cap.ready #kb{display:block}.lock #kb,.lock #newcap{opacity:.35;pointer-events:none}.cap.lock #over{display:none!important}.cap.lock #screen{filter:none}.cap.lock #stage{min-height:0}.cap.lock #hint{display:flex;align-items:center;gap:12px;font-size:22px}.cap.lock #hint::before{content:'';flex:none;width:30px;height:30px;border:5px solid #1f8f3a33;border-top-color:#1f8f3a;border-radius:50%;animation:turn 1s linear infinite}.lock #boxes span.now{box-shadow:none;border-color:var(--line)}.lock #boxes span.now::after{display:none}
+#kb{display:none;margin-top:12px;user-select:none;-webkit-user-select:none}.cap #kb{display:block}.cap:not(.ready) #kb{opacity:.35;pointer-events:none}.lock #kb,.lock #newcap{opacity:.35;pointer-events:none}.cap.lock #over{display:none!important}.cap.lock #screen{filter:none}.cap.lock #stage{min-height:0}.cap.lock #hint{display:flex;align-items:center;gap:12px;font-size:22px}.cap.lock #hint::before{content:'';flex:none;width:30px;height:30px;border:5px solid #1f8f3a33;border-top-color:#1f8f3a;border-radius:50%;animation:turn 1s linear infinite}.lock #boxes span.now{box-shadow:none;border-color:var(--line)}.lock #boxes span.now::after{display:none}
 #kb .r{display:flex;gap:5px;margin-bottom:6px}#kb button{flex:1;min-width:0;height:62px;padding:0;font:700 25px ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);touch-action:manipulation}
 #kb button:active{background:var(--accent);color:#fff}#kb .wide{flex:1.5;font:800 30px system-ui}#kb .on{background:var(--accent);color:#fff;border-color:var(--accent)}
 </style></head><body>
@@ -105,7 +105,7 @@ async function state(){
       $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...';
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
-      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
