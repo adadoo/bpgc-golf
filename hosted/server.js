@@ -120,7 +120,7 @@ async function startBrowser() {
     if (mine) bookingAt = 0;
     if (typeof was === 'string' && !mine && !busy && t.mins >= ARM_AT && t.mins < WINDOW[1] && (rearms[t.date] = (rearms[t.date] || 0) + 1) <= 6) {
       note('The club page reloaded. Starting the booking again...');
-      setTimeout(() => { wanted = null; arm('restart after reload', was); }, 1000);
+      setTimeout(() => { wanted = null; arm('restart after reload', was); }, 300);
     }
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
@@ -174,7 +174,10 @@ async function arm(reason, golfDate) {
   try {
     note(`Starting booking (${reason}).`);
     if (reason === '8:16 PM IST') armedOn = istParts().date;
-    await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    // After the club's own reload the tee page is already open: don't load it again (saves ~5 s at 8:30).
+    const fresh = reason === 'restart after reload' && /\/tee-booking/i.test(page.url());
+    if (fresh) await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
+    else await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     if (await onLoginPage()) {
       if (await login()) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
       if (await onLoginPage()) { note('Not signed in. Sign in now, then press Start booking.'); whatsapp(`BPGC: the booking browser is NOT signed in. Open ${linkUrl()} and sign in, then press Start booking.`); return; }
