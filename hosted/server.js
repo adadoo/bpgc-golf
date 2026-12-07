@@ -264,7 +264,7 @@ async function act(a) {
       if (!box) return page.keyboard.type(String(a.s || ''), { delay: 20 });
       await box.click({ clickCount: 3 }).catch(() => {});
       await page.keyboard.press('Backspace');
-      await page.keyboard.type(String(a.s || ''), { delay: 30 });
+      await page.keyboard.type(String(a.s || ''), { delay: 0 });
       // The player typed it: from now on this booking may go ahead.
       return page.evaluate(() => { window.__golfTyped = true; if (window.__golfConfirm) setTimeout(window.__golfConfirm, 300); });
     }

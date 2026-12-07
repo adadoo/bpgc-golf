@@ -18,8 +18,6 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #newcap{display:none;width:100%;margin-top:14px;font:700 24px system-ui;padding:16px;border:2px solid var(--line);border-radius:10px}.cap #newcap{display:block}.cap:not(.ready) #newcap,.lock #newcap{display:none}
 /* Nothing pops in half-drawn: the CAPTCHA screen fades in once its picture has loaded. */
 .cap:not(.ready) #screen,.cap:not(.ready) #txtrow,.cap:not(.ready) #hint{visibility:hidden}
-#screen,#status,#txtrow,#hint{transition:opacity .25s}@keyframes fadein{from{opacity:0}to{opacity:1}}
-.ready #screen,.ready #txtrow,.ready #hint,#status{animation:fadein .25s}
 .cap input{border-color:var(--line)}
 #txtrow{position:relative}#boxes{display:flex;gap:8px;width:100%;pointer-events:none}
 #boxes span{flex:1;height:84px;display:flex;align-items:center;justify-content:center;font:700 44px ui-monospace,monospace;border:3px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
@@ -80,7 +78,9 @@ const clubMsg = logs => {
   const m = logs.slice(j).reverse().map(l => (l.match(/says: (.+)$/) || [])[1]).find(x => x && x !== 'nothing');
   return m || '';
 };
+let inState = false;
 async function state(){
+  if (inState) return; inState = true;   // never stack requests (checked every 0.2 s)
   try { const s = await (await fetch(base + '/state')).json();
     $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
     const hm = +s.ist.slice(0, 2) * 60 + +s.ist.slice(3, 5);   // 8:15-8:35 PM IST: booking screen only
@@ -120,6 +120,7 @@ async function state(){
       : /Players added|Booking\.\.\.|Club (reply|page)/.test(last) ? 'Booking...'
       : 'Waiting for the CAPTCHA...';
   } catch {}
+  inState = false;
 }
 // iPhones only open the keyboard after a real tap: while the CAPTCHA is up, a tap ANYWHERE puts the cursor in the boxes.
 document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt' && !e.target.closest('button,a')) { e.preventDefault(); focusTop(); } }, {passive: false});
@@ -141,5 +142,5 @@ document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post({t:b.d
 // Keep the phone screen on while waiting for 8:30.
 let lock; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
 keepAwake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
-setInterval(shot, 400); setInterval(state, 400); shot(); state();
+setInterval(shot, 200); setInterval(state, 200); shot(); state();
 </script></body></html>
