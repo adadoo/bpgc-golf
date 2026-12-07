@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
 #bar{position:fixed;top:0;left:0;right:0;z-index:9;background:var(--accent);color:#fff;font-size:13px;line-height:1.3;padding:6px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center}
 /* While the CAPTCHA is up the green bar would cover the picture (and the phone keyboard pushes the page up), so it goes away and its text moves under the boxes. */
-body.capmode #bar{display:none}body.capmode .wrap{padding-top:10px}#capinfo{display:none;margin-top:14px;font:800 26px/1.25 system-ui;color:var(--accent)}#hint:empty{display:none}body.capmode #capinfo{display:block}
+body.capmode #bar{display:none}body.capmode .wrap{padding-top:10px}#capinfo{display:none;margin-top:14px;font:800 26px/1.25 system-ui;color:var(--accent)}#hint:empty{display:none}.cap #hint.bad{color:#c2410c;font-size:26px;font-weight:800}body.capmode #capinfo{display:block}
 #bar b{font-size:14px}#clock{font:600 13px ui-monospace,monospace;white-space:nowrap}
 .wrap{max-width:460px;margin:0 auto;padding:52px 12px 24px}
 #screen{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;display:block;touch-action:manipulation}
@@ -102,10 +102,10 @@ async function state(){
     $('capinfo').innerHTML = pick ? `${s.day}<br>${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}` : '';
     $('target').innerHTML = pick ? `<b>${s.day} &middot; ${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}</b>` : window.barHTML;
     if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); document.body.classList.toggle('capmode', captcha); shot();
-      $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...';
+      $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...'; $('hint').classList.remove('bad');
       if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
-      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'Not accepted. Type the letters again.'; $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'You mistyped. Type again!'; $('hint').classList.add('bad'); $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
     $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
     // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
@@ -138,7 +138,7 @@ $('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); 
   const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
   const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
 const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); if (!captcha) { $('txt').value=''; return; }
-  sentAt = Date.now(); $('wrap').classList.add('lock'); $('hint').textContent = 'Checking the letters...'; };   // letters stay in the boxes; keys and New CAPTCHA go pale and stop working
+  sentAt = Date.now(); $('wrap').classList.add('lock'); $('hint').textContent = 'Checking the letters...'; $('hint').classList.remove('bad'); };   // letters stay in the boxes; keys and New CAPTCHA go pale and stop working
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'); $('txt').maxLength = capLen; if (b.children.length !== capLen) b.innerHTML = '<span></span>'.repeat(capLen);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, capLen - 1)); }); };
