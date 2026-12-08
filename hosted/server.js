@@ -183,7 +183,8 @@ async function arm(reason, golfDate) {
       if (await onLoginPage()) { note('Not signed in. Sign in now, then press Start booking.'); whatsapp(`BPGC: the booking browser is NOT signed in. Open ${linkUrl()} and sign in, then press Start booking.`); return; }
     }
     await page.waitForFunction(() => typeof window.getTeeTimeBook === 'function' && window.jQuery, null, { timeout: 30000 });
-    await page.evaluate(`window.__golfHosted = true;\n${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''});`);
+    await page.evaluate(`window.__golfHosted = true;\n${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''}).catch(e => console.log('[golf] x Booking script stopped: ' + e.message));\nundefined;`);
+    // Don't wait for run() to finish: it waits for 8:30 and the CAPTCHA. 'running' must be set now, so a club reload at 8:30:01 restarts it (8 Dec it didn't).
     running = golfDate || true;
     note('Booking script running. At 8:30 the CAPTCHA appears here: type it in the box.');
   } catch (e) { note(`Start failed: ${e.message}. Press Start booking to retry.`); }
