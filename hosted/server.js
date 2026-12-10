@@ -76,6 +76,19 @@ let clip = null;
 let bookingAt = 0;   // set when Book is pressed; nothing else may touch the page for 60 s
 const booking = () => Date.now() - bookingAt < 60e3;
 const rearms = {};
+let navAt = 0;   // when the club page last changed by itself
+
+// After a restart, log how long the club's page took to load, and its slowest files, to see where time goes.
+async function loadTimes() {
+  const t = await page.evaluate(() => {
+    const n = performance.getEntriesByType('navigation')[0];
+    if (!n) return 'no timing';
+    const slow = performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 4)
+      .map(r => `${r.name.split('?')[0].split('/').pop() || r.name} ${Math.round(r.duration)}ms`).join(', ');
+    return `page answered ${Math.round(n.responseStart)}ms, fully received ${Math.round(n.responseEnd)}ms, form ready ${Math.round(n.domContentLoadedEventStart)}ms, all loaded ${Math.round(n.loadEventEnd)}ms. Slowest: ${slow}`;
+  }).catch(e => `could not read (${e.message.split('\n')[0]})`);
+  note(`Club page load: ${t}`);
+}
 let browser, page, armedOn = null, running = false, lastInput = 0, busy = false, wanted = null;
 // armedOn: IST date the 8:16 auto-start ran (once a day, so it never books twice). running: script live in the page.
 
@@ -115,12 +128,13 @@ async function startBrowser() {
     }
     // The booking script lives inside the club page: if that page changes by itself during the race
     // (5 Dec 8:30:01 it did, and the CAPTCHA vanished), start the booking again straight away.
+    navAt = Date.now();
     const was = running, mine = /my-tee-booking/i.test(f.url());
     running = false;
     if (mine) bookingAt = 0;
     if (typeof was === 'string' && !mine && !busy && t.mins >= ARM_AT && t.mins < WINDOW[1] && (rearms[t.date] = (rearms[t.date] || 0) + 1) <= 6) {
       note('The club page reloaded. Starting the booking again...');
-      setTimeout(() => { wanted = null; arm('restart after reload', was); }, 300);
+      setImmediate(() => { wanted = null; arm('restart after reload', was); });
     }
   });
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`Open failed: ${e.message}`));
@@ -174,19 +188,23 @@ async function arm(reason, golfDate) {
   try {
     note(`Starting booking (${reason}).`);
     if (reason === '8:16 PM IST') armedOn = istParts().date;
-    // After the club's own reload the tee page is already open: don't load it again (saves ~5 s at 8:30).
+    // After the club's own reload the tee page is already open: don't load it again (saves ~5 s at 8:30),
+    // and don't wait for the whole page to finish loading either: start as soon as the club's booking
+    // code and CAPTCHA form are there (9 Dec, waiting for the full load cost 2.5 s).
     const fresh = reason === 'restart after reload' && /\/tee-booking/i.test(page.url());
-    if (fresh) await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
-    else await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    if (!fresh) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     if (await onLoginPage()) {
       if (await login()) await page.goto(`${SITE}/tee-booking`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
       if (await onLoginPage()) { note('Not signed in. Sign in now, then press Start booking.'); whatsapp(`BPGC: the booking browser is NOT signed in. Open ${linkUrl()} and sign in, then press Start booking.`); return; }
     }
-    await page.waitForFunction(() => typeof window.getTeeTimeBook === 'function' && window.jQuery, null, { timeout: 30000 });
-    await page.evaluate(`window.__golfHosted = true;\n${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''}).catch(e => console.log('[golf] x Booking script stopped: ' + e.message));\nundefined;`);
+    await page.waitForFunction(() => typeof window.getTeeTimeBook === 'function' && typeof window.bookEditRow === 'function' && window.jQuery
+      && document.getElementById('modalBook') && document.getElementById('txtCaptcha'), null, { timeout: 30000, polling: 50 });
+    if (fresh) note(`Club form ready ${((Date.now() - navAt) / 1000).toFixed(1)} s after the reload.`);
+    await page.evaluate(`window.__golfHosted = true; window.__golfRestart = ${fresh};\n${bookingSource()}\n;run(${JSON.stringify(PLAYER)}${golfDate ? ', ' + JSON.stringify(golfDate) : ''}).catch(e => console.log('[golf] x Booking script stopped: ' + e.message));\nundefined;`);
     // Don't wait for run() to finish: it waits for 8:30 and the CAPTCHA. 'running' must be set now, so a club reload at 8:30:01 restarts it (8 Dec it didn't).
     running = golfDate || true;
     note('Booking script running. At 8:30 the CAPTCHA appears here: type it in the box.');
+    if (fresh) setTimeout(loadTimes, 10000);
   } catch (e) { note(`Start failed: ${e.message}. Press Start booking to retry.`); }
   finally { busy = false; }
 }
