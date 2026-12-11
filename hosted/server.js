@@ -115,6 +115,13 @@ async function startBrowser() {
     if (/PostData/i.test(url) && !/Booked|Waiting/.test(body)) setTimeout(() => { bookingAt = 0; }, 1500);
   });
   page.on('dialog', d => { note(`Site dialog: ${d.message()}`); d.accept().catch(() => {}); });
+  // Why does the club page reload itself at 8:30:01? Log what asked for each navigation (script, reload, meta refresh...).
+  page.context().newCDPSession(page).then(async cdp => {
+    await cdp.send('Page.enable');
+    cdp.on('Page.frameRequestedNavigation', e => {
+      if (running || busy) note(`Club page navigation asked: reason ${e.reason}, ${e.disposition}, to ${e.url.replace(SITE, '') || '/'}`);
+    });
+  }).catch(e => note(`Navigation logging off: ${e.message}`));
   page.on('framenavigated', f => {
     if (f !== page.mainFrame()) return;
     if (running) note(`Club page changed to ${f.url().replace(SITE, '') || '/'}`);
