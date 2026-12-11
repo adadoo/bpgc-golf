@@ -72,7 +72,7 @@ const linkUrl = () => `${process.env.RENDER_EXTERNAL_URL || ''}/b/${tokenFor(ist
 // ---------- browser ----------
 const logs = [];
 const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.length > 200) logs.shift(); console.log(s); };
-let clip = null;
+let clip = null, lastShot = null;   // lastShot: the last picture sent, reused while the booking (re)starts
 let bookingAt = 0;   // set when Book is pressed; nothing else may touch the page for 60 s
 const booking = () => Date.now() - bookingAt < 60e3;
 const rearms = {};
@@ -185,6 +185,25 @@ async function doLogin() {
   return ok;
 }
 
+// The club's own code calls location.reload() at about 8:30:01 (11 Dec log: reason 'reload'). Find where,
+// so we can keep the CAPTCHA through it: log the code around each 'reload' in the club's own scripts.
+async function findReload() {
+  const hits = await page.evaluate(async () => {
+    const srcs = [...document.scripts].map(s => s.src ? { name: s.src.split('?')[0].split('/').pop(), url: s.src } : { name: 'inline', text: s.textContent });
+    const out = [];
+    for (const s of srcs) {
+      if (s.url && new URL(s.url).origin !== location.origin) continue;
+      const t = s.text ?? await fetch(s.url).then(r => r.text()).catch(() => '');
+      for (const m of t.matchAll(/reload\s*\(|location\.href\s*=|setInterval|GetServerDate/g)) {
+        if (out.length < 12) out.push(`${s.name}: ...${t.slice(Math.max(0, m.index - 220), m.index + 80).replace(/\s+/g, ' ')}...`);
+      }
+    }
+    return out;
+  }).catch(e => [`could not read (${e.message.split('\n')[0]})`]);
+  hits.forEach(h => note(`Club code: ${h}`));
+  if (!hits.length) note('Club code: no reload found in the club scripts.');
+}
+
 // The club's booking code and CAPTCHA form are on the page (it may still be loading other files).
 const FORM_READY = "typeof window.getTeeTimeBook === 'function' && typeof window.bookEditRow === 'function' && !!window.jQuery"
   + " && !!document.getElementById('modalBook') && !!document.getElementById('txtCaptcha')";
@@ -204,7 +223,7 @@ async function arm(reason, golfDate) {
   if (busy || booking()) return; busy = true;
   try {
     note(`Starting booking (${reason}).`);
-    if (reason === '8:16 PM IST') armedOn = istParts().date;
+    if (reason === '8:16 PM IST') { armedOn = istParts().date; setTimeout(findReload, 15000); }
     // After the club's own reload the tee page is already open: don't load it again (saves ~5 s at 8:30),
     // and don't wait for the whole page to finish loading either: start as soon as the club's booking
     // code and CAPTCHA form are there (9 Dec, waiting for the full load cost 2.5 s).
@@ -395,6 +414,9 @@ http.createServer(async (req, res) => {
     if (sub === '/') return send(res, 200, viewer.replace(/__W__/g, W).replace(/__H__/g, H).replace('__TARGET__', barText(wanted || (typeof running === 'string' ? running : golfOf(istParts().date)))), 'text/html; charset=utf-8');
     if (!page) return send(res, 503, 'Browser starting');
     if (sub === '/shot.jpg') {
+      // While the page (re)starts the booking (8:30:01 reload), don't take screenshots: on the free server they
+      // slow the club page's rebuild (11 Dec: 4.4 s with the viewer open, 3.0 s without). Resend the last one.
+      if (busy && lastShot) return send(res, 200, lastShot.buf, lastShot.type);
       // While the CAPTCHA is up, send only its dialog, so it fills the phone screen.
       clip = await page.evaluate(() => {
         const c = document.getElementById('txtCaptcha');
@@ -423,8 +445,9 @@ http.createServer(async (req, res) => {
         return { x: Math.max(0, x - 2), y: Math.max(0, y - 2), width: Math.min(innerWidth, r.right + 2) - Math.max(0, x - 2), height: Math.min(innerHeight, r.bottom + 2) - Math.max(0, y - 2) };
       }).catch(() => null);
       if (clip && (clip.width < 40 || clip.height < 20)) clip = null;
-      if (clip) return send(res, 200, await page.screenshot({ type: 'png', clip }), 'image/png');   // crisp letters
-      return send(res, 200, await page.screenshot({ type: 'jpeg', quality: 70 }), 'image/jpeg');
+      lastShot = clip ? { buf: await page.screenshot({ type: 'png', clip }), type: 'image/png' }   // crisp letters
+        : { buf: await page.screenshot({ type: 'jpeg', quality: 70 }), type: 'image/jpeg' };
+      return send(res, 200, lastShot.buf, lastShot.type);
     }
     if (sub === '/state') {
       const captcha = await page.$eval('#txtCaptcha', e => !!(e.offsetWidth || e.offsetHeight)).catch(() => false);
