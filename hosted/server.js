@@ -102,6 +102,16 @@ async function startBrowser() {
     viewport: { width: W, height: H }, deviceScaleFactor: 2, timezoneId: 'Asia/Kolkata', locale: 'en-IN',
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
   });
+  // The club's tee page has a 1-second clock that calls location.reload() at its own 8:30:00 and wiped the
+  // CAPTCHA every night (its code, logged 13 Dec). Refuse that one timer on every club page we open.
+  await ctx.addInitScript(() => {
+    window.__golfNoReload = true;
+    const si = window.setInterval;
+    window.setInterval = function (fn, ms, ...a) {
+      if (typeof fn === 'function' && /location\.reload/.test(String(fn))) { console.log('[golf] init Stopped the club page timer that reloads the page at 8:30.'); return 0; }
+      return si.call(this, fn, ms, ...a);
+    };
+  });
   page = await ctx.newPage();
   page.on('console', m => { const t = m.text(); if (!t.startsWith('[golf]')) return; note(t.replace(/^\[golf\] \S+ /, ''));
     if (/Players added/.test(t)) { bookingAt = Date.now(); [4000, 10000].forEach(ms => setTimeout(clubSays, ms)); } });
@@ -185,25 +195,6 @@ async function doLogin() {
   return ok;
 }
 
-// The club's own code calls location.reload() at about 8:30:01 (11 Dec log: reason 'reload'). Find where,
-// so we can keep the CAPTCHA through it: log the code around each 'reload' in the club's own scripts.
-async function findReload() {
-  const hits = await page.evaluate(async () => {
-    const srcs = [...document.scripts].map(s => s.src ? { name: s.src.split('?')[0].split('/').pop(), url: s.src } : { name: 'inline', text: s.textContent });
-    const out = [];
-    for (const s of srcs) {
-      if (s.url && new URL(s.url).origin !== location.origin) continue;
-      const t = s.text ?? await fetch(s.url).then(r => r.text()).catch(() => '');
-      for (const m of t.matchAll(/reload\s*\(|location\.href\s*=|setInterval|GetServerDate/g)) {
-        if (out.length < 12) out.push(`${s.name}: ...${t.slice(Math.max(0, m.index - 220), m.index + 80).replace(/\s+/g, ' ')}...`);
-      }
-    }
-    return out;
-  }).catch(e => [`could not read (${e.message.split('\n')[0]})`]);
-  hits.forEach(h => note(`Club code: ${h}`));
-  if (!hits.length) note('Club code: no reload found in the club scripts.');
-}
-
 // The club's booking code and CAPTCHA form are on the page (it may still be loading other files).
 const FORM_READY = "typeof window.getTeeTimeBook === 'function' && typeof window.bookEditRow === 'function' && !!window.jQuery"
   + " && !!document.getElementById('modalBook') && !!document.getElementById('txtCaptcha')";
@@ -223,7 +214,7 @@ async function arm(reason, golfDate) {
   if (busy || booking()) return; busy = true;
   try {
     note(`Starting booking (${reason}).`);
-    if (reason === '8:16 PM IST') { armedOn = istParts().date; setTimeout(findReload, 15000); }
+    if (reason === '8:16 PM IST') armedOn = istParts().date;
     // After the club's own reload the tee page is already open: don't load it again (saves ~5 s at 8:30),
     // and don't wait for the whole page to finish loading either: start as soon as the club's booking
     // code and CAPTCHA form are there (9 Dec, waiting for the full load cost 2.5 s).
