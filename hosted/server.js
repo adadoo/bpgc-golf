@@ -75,7 +75,7 @@ const note = m => { const s = `${istParts().time} ${m}`; logs.push(s); if (logs.
 let clip = null, lastShot = null;   // lastShot: the last picture sent, reused while the booking (re)starts
 let bookingAt = 0;   // set when Book is pressed; nothing else may touch the page for 60 s
 const booking = () => Date.now() - bookingAt < 60e3;
-const rearms = {};
+const rearms = {}, startFails = {};
 let navAt = 0;   // when the club page last changed by itself
 
 // After a restart, log how long the club's page took to load, and its slowest files, to see where time goes.
@@ -184,7 +184,7 @@ const login = () => (loginP ||= doLogin().finally(() => { loginP = null; }));
 async function doLogin() {
   if (!MOBILE || !PASSWORD) { note(`No saved login (${P}_MOBILE / ${P}_PASSWORD).`); return false; }
   note('Signing in with the saved club login...');
-  await page.goto(`${SITE}/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  await page.goto(`${SITE}/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => note(`The club site is not answering (${e.message.split('\n')[0]}).`));
   if (!(await page.$('#txtPassword'))) return !(await onLoginPage());
   await page.fill('#txtUserMobile', MOBILE);
   await page.fill('#txtPassword', PASSWORD);
@@ -233,7 +233,15 @@ async function arm(reason, golfDate) {
     running = golfDate || true;
     note('Booking script running. At 8:30 the CAPTCHA appears here: type it in the box.');
     setTimeout(loadTimes, 10000);
-  } catch (e) { note(`Start failed: ${e.message}. Press Start booking to retry.`); }
+  } catch (e) {
+    note(`Start failed: ${e.message}. Press Start booking to retry.`);
+    // 14 Dec the club site did not answer at 8:15-8:17 and nothing retried. Try the nightly start again in 20 s.
+    const t = istParts();
+    if (reason === '8:16 PM IST' && t.mins < WINDOW[1] && (startFails[t.date] = (startFails[t.date] || 0) + 1) <= 20) {
+      note('Trying again in 20 seconds...');
+      setTimeout(() => { if (armedOn === t.date && !running) armedOn = null; }, 20000);
+    }
+  }
   finally { busy = false; }
 }
 
