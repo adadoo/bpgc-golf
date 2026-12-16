@@ -41,6 +41,7 @@ jobs:
         run: |
           cat > /tmp/emu.sh <<'SH'
           adb install-multiple -r apk/x/*.apk
+          sleep 20   # let the freshly booted emulator settle
           adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
           python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report
           true

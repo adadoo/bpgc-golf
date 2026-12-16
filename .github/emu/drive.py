@@ -25,7 +25,7 @@ def adb(*a, binary=False):
     return r.stdout if binary else r.stdout.decode('utf-8', 'replace')
 
 
-def nodes():
+def nodes(retry=3):
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
     x = adb('shell', 'cat', '/sdcard/ui.xml')
     try:
@@ -33,7 +33,16 @@ def nodes():
     except Exception as e:
         log.write(f'  (screen read failed: {e})\n')
         return []
-    return list(root.iter('node'))
+    ns = list(root.iter('node'))
+    # Android's own "X isn't responding" popup (slow emulator): press Wait and look again.
+    for n in ns:
+        if n.get('resource-id', '').endswith('/aerr_wait') and retry:
+            log.write('  (closed a "not responding" popup)\n')
+            x, y = center(n)
+            adb('shell', 'input', 'tap', str(x), str(y))
+            time.sleep(2)
+            return nodes(retry - 1)
+    return ns
 
 
 def center(n):
