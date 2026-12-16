@@ -177,13 +177,17 @@ def on_captcha():
 
 
 def captcha_loop(label, deadline):
-    push(phase='captcha', session=label, img=captcha_png(), capLen=5, msg='Type the CAPTCHA letters')
+    img = captcha_png()
+    push(phase='captcha', session=label, img=img, capLen=5, msg='Type the CAPTCHA letters')
     log(f'CAPTCHA up for {label}. Waiting for Sham to type it.')
+    again = time.time() + 5
     while now() < deadline:
+        if time.time() > again:   # say it again every 5 s, so a restarted page gets the CAPTCHA back
+            push(phase='captcha', session=label, img=img, capLen=5, msg='Type the CAPTCHA letters'); again = time.time() + 5
         c = call('/emu/cmd', timeout=5) or {}
         if c.get('t') == 'newcap':
             tap('btn_reload'); time.sleep(0.8)
-            push(img=captcha_png()); log('New CAPTCHA shown.')
+            img = captcha_png(); push(img=img); log('New CAPTCHA shown.')
         elif c.get('t') == 'captcha':
             log(f'Typing the {len(c["s"])} letters into the app...')
             box = d(resourceId=RID('txt_captch'))
@@ -191,7 +195,7 @@ def captcha_loop(label, deadline):
             d.press('enter')
             if not d(resourceId=RID('txt_captch')).wait_gone(timeout=3):   # gone = accepted
                 log('The app did not accept the letters.')
-                push(wrong=1, img=captcha_png())
+                img = captcha_png(); push(wrong=1, img=img)
                 box.set_text('')
             else:
                 log('Letters accepted.')
