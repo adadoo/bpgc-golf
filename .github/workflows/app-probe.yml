@@ -17,7 +17,7 @@ jobs:
           mkdir -p apk && cd apk
           curl -sSL -o apkeep https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu
           chmod +x apkeep
-          ./apkeep -a in.golfez.bpgc . || ./apkeep -a in.golfez.bpgc -d apk-pure .
+          ./apkeep -a in.golfez.bpgc -d apk-pure -o 'acknowledge_dangers=true,arch=x86_64;arm64-v8a' .  # research only (user OK 16 Dec), throwaway runner, never signed in
           ls -la
       - name: Unpack
         run: |
