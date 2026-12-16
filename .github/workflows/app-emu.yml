@@ -1,0 +1,111 @@
+# Runs the BPGC Golf app on a free Android emulator and drives it with .github/emu/steps.txt.
+# Club login comes from the repository secrets BPGC_MOBILE and BPGC_PASSWORD (set by the player).
+# Screens are encrypted (.github/emu/report-pub.pem) before they reach this public log.
+name: app-emu
+on:
+  push:
+    branches: [claude/project-thread-skjpwt]
+    paths: [.github/emu/steps.txt, .github/emu/run.env]
+  workflow_dispatch:
+  workflow_call:          # the nightly booking (wake.yml) calls this with mode: book
+    inputs:
+      mode: { type: string, default: book }
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore saved Google Play token (encrypted)
+        uses: actions/cache/restore@v4
+        with:
+          path: gp.enc
+          key: gp-aas-v1
+      - name: Download the current app from Google Play
+        env:
+          GP_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
+          GP_OAUTH: ${{ secrets.GOOGLE_OAUTH_TOKEN }}
+          PASS: ${{ secrets.BPGC_PASSWORD }}
+        run: |
+          set -e
+          curl -sSL -o apkeep https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu && chmod +x apkeep
+          [ -n "$GP_EMAIL" ] || { echo "Add GOOGLE_EMAIL and GOOGLE_OAUTH_TOKEN in Settings > Secrets > Actions."; exit 1; }
+          if [ -f gp.enc ]; then
+            AAS=$(openssl enc -d -aes-256-cbc -pbkdf2 -in gp.enc -pass env:PASS)
+          else
+            # The browser token works once: trade it for a lasting one, kept only encrypted in this repo's Actions cache.
+            OUT=$(./apkeep -e "$GP_EMAIL" --oauth-token "$GP_OAUTH" 2>&1 || true)
+            AAS=$(echo "$OUT" | grep -oE 'aas_et/[A-Za-z0-9._~+/=-]+' | head -1)
+            [ -n "$AAS" ] || { echo "Google did not accept the one-time token (it works only once and expires within minutes):"; echo "$OUT" | sed -E 's/(oauth2_4|aas_et)\/[^ ]+/\1\/(hidden)/g' | tail -5; exit 1; }
+            printf %s "$AAS" | openssl enc -aes-256-cbc -pbkdf2 -out gp.enc -pass env:PASS
+            echo NEW_TOKEN=1 >> $GITHUB_ENV
+          fi
+          echo "::add-mask::$AAS"
+          mkdir -p apk/x
+          ./apkeep -a in.golfez.bpgc -d google-play -o split_apk=true,device=px_9a -e "$GP_EMAIL" -t "$AAS" apk 2>&1 | sed -E 's/aas_et\/[^ ]+/(hidden)/g'
+          find apk -path apk/x -prune -o -name '*.apk' -exec cp {} apk/x/ \;
+          cd apk/x && ls -la && b=$(ls -S *.apk | head -1) && [ "$b" = in.golfez.bpgc.apk ] || mv "$b" in.golfez.bpgc.apk
+      - name: Save the Google Play token (encrypted) for later runs
+        if: env.NEW_TOKEN == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: gp.enc
+          key: gp-aas-v1
+      - name: Check the app is Google Play's original (refuse to sign in otherwise)
+        run: |
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          A=$($AS verify --verbose --print-certs apk/x/in.golfez.bpgc.apk 2>&1); echo "$A" | grep -iE 'verified|digest|stamp|DN'
+          for f in apk/x/*.apk; do $AS verify "$f" >/dev/null || { echo "BAD SIGNATURE $f"; exit 1; }; done
+          SA=$(echo "$A" | grep -i 'Source Stamp Signer: certificate SHA-256' | head -1 | awk '{print $NF}')
+          echo "app stamp: $SA"
+          echo "$A" | grep -qi 'Verified using source stamp: true\|source stamp verified' || echo "$A" | grep -i stamp
+          [ "$SA" = 3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d ] || { echo "Stamp missing or different from Google Play's: not signing in."; exit 1; }
+      - name: Stop here if the login settings are missing
+        env:
+          M: ${{ secrets.BPGC_MOBILE }}
+        run: '[ -n "$M" ] || { echo "Add BPGC_MOBILE and BPGC_PASSWORD in Settings > Secrets > Actions."; exit 1; }'
+      - name: Wake the booking page (Render free sleeps; it wakes only for a real browser)
+        continue-on-error: true
+        run: npm i --no-save --silent playwright-core@1.49.1 && node .github/scripts/wake.mjs bpgc-golf-sham
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Write emulator script
+        run: |
+          cat > /tmp/emu.sh <<'SH'
+          adb install-multiple -r apk/x/*.apk
+          pip install -q uiautomator2 && python3 -c "import uiautomator2 as u; d=u.connect(); print('u2 ok', d.info.get('displayWidth'))" || true
+          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true   # the home screen kept freezing; the app doesn't need it
+          sleep 20   # let the freshly booted emulator settle
+          adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
+          set -a; . .github/emu/run.env; set +a
+          if [ -n "$CALL_MODE" ]; then RUN=book; MODE=$CALL_MODE; fi
+          [ "$RUN" = hold ] && exit 0
+          if [ "$RUN" = book ]; then OUT=/tmp/report timeout 40m python3 .github/emu/book.py; else python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report; fi
+          true
+          SH
+      - name: Run the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          BPGC_MOBILE: ${{ secrets.BPGC_MOBILE }}
+          BPGC_PASSWORD: ${{ secrets.BPGC_PASSWORD }}
+          CALL_MODE: ${{ inputs.mode }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-animations: true
+          script: bash /tmp/emu.sh
+      - name: Encrypted report
+        if: always()
+        run: |
+          cd /tmp && [ -d report ] || exit 0
+          tar czf r.tgz report && openssl rand -out k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -in r.tgz -out r.enc -pass file:k.bin
+          openssl pkeyutl -encrypt -pubin -inkey $GITHUB_WORKSPACE/.github/emu/report-pub.pem -pkeyopt rsa_padding_mode:oaep -in k.bin -out k.enc
+          echo "===KEY"; base64 -w0 k.enc; echo; echo "===DATA"; base64 -w0 r.enc; echo; echo "===END"

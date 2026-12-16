@@ -1,7 +1,6 @@
 {
-  "name": "bpgc-hosted-browser",
+  "name": "bpgc-booking-page",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "playwright": "1.49.1" }
+  "scripts": { "start": "node server.js" }
 }

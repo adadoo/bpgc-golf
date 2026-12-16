@@ -50,124 +50,80 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #kb .r{display:flex;gap:5px;margin-bottom:6px}#kb button{flex:1;min-width:0;height:62px;padding:0;font:700 25px ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);touch-action:manipulation}
 #kb button:active{background:var(--accent);color:#fff}#kb .wide{flex:1.5;font:800 30px system-ui}#kb .on{background:var(--accent);color:#fff;border-color:var(--accent)}
 </style></head><body>
-<div id="bar"><span id="target">__TARGET__</span><span id="clock">--:--</span></div>
+<div id="bar"><span id="target">Sham &middot; Session 3, else 2, else 2 waitlist</span><span id="clock">--:--</span></div>
 <div class="wrap" id="wrap">
-<div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Waiting for the CAPTCHA...</div><div id="count" hidden></div><div id="spin"></div></div></div>
+<div id="stage"><img id="screen" alt="CAPTCHA" hidden><div id="over"><div id="status">Starting the club app...</div><div id="count" hidden></div><div id="spin"></div></div></div>
 <div class="row" id="txtrow"><div id="boxes"></div><input id="txt" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="CAPTCHA letters"></div>
 <div id="kb"></div>
-<div id="hint">Waiting for the CAPTCHA...</div>
+<div id="hint"></div>
 <div id="capinfo"></div>
 <button id="newcap" type="button">&#x21bb; New CAPTCHA</button>
-<button id="booknow" class="main" hidden style="width:100%;font:800 34px system-ui;padding:22px;margin-top:12px">BOOK NOW</button>
-<p id="back"><a href="/">&larr; All days</a></p>
-<div id="more"><div id="logh">System logs</div><div id="log"></div></div></div>
+<div id="more"><div id="logh">What the app is doing</div><div id="log"></div></div></div>
 <script>
-const base = location.pathname.replace(/\/$/, '');
 const $ = id => document.getElementById(id);
-let capLen = 5, captcha = false, busy = false, clip = null, sentAt = 0;
-// Keep the page at the top (CAPTCHA picture in view); focusing the box must not scroll down.
+let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0;
 const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-window.scrollTo(0, 0);
-const post = a => fetch(base + '/act', {method:'POST', body: JSON.stringify(a)}).then(() => setTimeout(shot, 150));
-// Fetch a picture only when there is something to show: the CAPTCHA (once, then every 3 s in case
-// the club changes it), the final My Bookings page, or the page under "More controls".
-let capAt = 0, done = false, peek = false, peekAt = 0;
-function shot(){
-  const want = captcha ? Date.now() - capAt > 3000 : done || (peek && Date.now() - peekAt > 5000);
-  if (busy || !want) return; busy = true;
-  const i = new Image();
-  i.onload = () => { $('screen').src = i.src; busy = false; if (peek) peekAt = Date.now(); if (captcha) { capAt = Date.now(); if (!$('wrap').classList.contains('ready')) { $('wrap').classList.add('ready'); focusTop(); } } };
-  i.onerror = () => busy = false; i.src = base + '/shot.jpg?' + Date.now();
-}
-// After Book was pressed: the club's own message, if it showed one (e.g. an error), instead of looping silently.
-const clubMsg = logs => {
-  const i = logs.map(l => /Starting booking/.test(l)).lastIndexOf(true), j = logs.map(l => /Players added/.test(l)).lastIndexOf(true);
-  if (j < 0 || j < i) return '';
-  const m = logs.slice(j).reverse().map(l => (l.match(/says: (.+)$/) || [])[1]).find(x => x && x !== 'nothing');
-  return m || '';
-};
+const post = a => fetch('/act', {method:'POST', body: JSON.stringify(a)});
+const len = () => capLen > 0 ? capLen : 5;   // the app's CAPTCHA has 5 letters
 let inState = false;
 async function state(){
-  if (inState) return; inState = true;   // never stack requests (checked every 0.2 s)
-  try { const s = await (await fetch(base + '/state')).json();
-    $('clock').textContent = s.ist.slice(0, 5) + ' IST'; clip = s.clip;
-    const hm = +s.ist.slice(0, 2) * 60 + +s.ist.slice(3, 5);   // 8:15-8:35 PM IST: booking screen only
-    const win = hm >= 20 * 60 + 15 && hm < 20 * 60 + 35;
-    $('wrap').classList.toggle('win', win);
-    capLen = s.captchaLen > 0 ? s.captchaLen : 5;
-    // While the CAPTCHA is up, the bar says exactly which session this CAPTCHA books.
-    if (!window.barHTML) window.barHTML = $('target').innerHTML;
-    const pick = captcha && [...s.logs].reverse().map(l => l.match(/Session (\d) has (\d+) free/)).find(Boolean);
-    $('capinfo').innerHTML = pick ? `${s.day}<br>${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}` : '';
-    $('target').innerHTML = pick ? `<b>${s.day} &middot; ${pick[2] > 0 ? `Session ${pick[1]} (${pick[1] === '3' ? '7:11-7:35' : '6:39-7:03'})` : `Session ${pick[1]} waitlist`}</b>` : window.barHTML;
-    if (s.captcha !== captcha) { captcha = s.captcha; capAt = 0; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); document.body.classList.toggle('capmode', captcha); shot();
-      $('hint').textContent = captcha ? '' : 'Waiting for the CAPTCHA...'; $('hint').classList.remove('bad');
-      if (captcha) { $('txt').value=''; focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
-    if (captcha && sentAt && Date.now() - sentAt > 2500) {   // still up after a try: wrong letters, go again
-      sentAt = 0; capAt = 0; shot(); $('hint').textContent = 'You mistyped. Type again!'; $('hint').classList.add('bad'); $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (inState) return; inState = true;
+  try { const s = await (await fetch('/state')).json();
+    $('clock').textContent = s.ist.slice(0, 5) + ' IST';
+    capLen = s.capLen || 0;
+    const nowCap = s.phase === 'captcha';
+    if (nowCap !== captcha) { captcha = nowCap; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); document.body.classList.toggle('capmode', captcha);
+      sentAt = 0; $('txt').value = ''; boxes(); $('hint').textContent = ''; $('hint').classList.remove('bad');
+      if (captcha) { focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
+    if (captcha && s.imgAt !== imgAt) {   // a new CAPTCHA picture
+      imgAt = s.imgAt; const i = new Image();
+      i.onload = () => { $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
+      i.src = '/captcha.png?' + imgAt;
     }
-    $('log').textContent = s.logs.map(l => l.replace(/^(\S+) (pm|am) /, '$1 ')).join('\n');
-    // Pictures: the CAPTCHA, the club page while waiting for 8:30 (under a message), or My Bookings at the end.
-    done = /my-tee-booking/i.test(s.url);
-    // CAPTCHA accepted and Book pressed: lock the screen until the club answers.
-    // Also locked from the moment the letters are sent until the club has checked them (about 2 s).
-    $('wrap').classList.toggle('lock', (!!s.booking && !done) || (captcha && !!sentAt));
-    $('booknow').hidden = !(s.confirm && !captcha);
-    peek = !captcha && !done && !s.confirm && s.beforeOpen && s.armed && /tee-booking/i.test(s.url);
-    $('wrap').classList.toggle('peek', peek);
-    $('screen').hidden = !captcha && !done && !(peek && $('screen').src);   // CAPTCHA, the waiting club page, or My Bookings at the end
-    const last = (s.logs[s.logs.length - 1] || '').replace(/^\S+ (pm |am )?/, '');
-    const left = 20 * 3600 + 30 * 60 - (hm * 60 + +s.ist.slice(6, 8));   // seconds until 8:30:00 PM IST
-    $('count').hidden = !(s.beforeOpen && !captcha && left > 0 && left <= 3600);
+    if (s.wrong !== wrong) {   // the app said the letters were wrong: new picture, type again
+      if (wrong) { sentAt = 0; $('wrap').classList.remove('lock'); $('hint').textContent = 'Wrong letters. Type the new ones!'; $('hint').classList.add('bad'); $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+      wrong = s.wrong;
+    }
+    if (!captcha) $('screen').hidden = true;
+    $('capinfo').innerHTML = captcha ? `${s.day}<br>${s.session || ''}` : '';
+    $('target').innerHTML = s.session ? `<b>${s.day} &middot; ${s.session}</b>` : `${s.day} &middot; Session 3, else 2, else 2 waitlist`;
+    $('wrap').classList.toggle('lock', captcha && !!sentAt);
+    const hm = +s.ist.slice(0, 2) * 60 + +s.ist.slice(3, 5), left = 20 * 3600 + 30 * 60 - (hm * 60 + +s.ist.slice(6, 8));
+    $('count').hidden = captcha || !(left > 0 && left <= 1800);
     $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    $('spin').hidden = !$('wrap').classList.contains('lock') && (done || captcha || s.confirm || !$('count').hidden);   // the countdown replaces the spinner
-    $('status').textContent = captcha ? (sentAt ? 'Checking the letters...' : 'Waiting for the CAPTCHA...')
-      : done ? 'Done. Your bookings:'
-      : s.confirm && !captcha ? 'The club did not ask for a CAPTCHA. Tap BOOK NOW to confirm.'
-      : s.booking && !clubMsg(s.logs) ? 'Booking... please wait'
-      : clubMsg(s.logs) ? `The club says: ${clubMsg(s.logs)}`
-      : /Players added|Booking\.\.\.|Club (reply|page)/.test(last) ? 'Booking...'
-      : 'Waiting for the CAPTCHA...';
+    $('spin').hidden = !$('count').hidden || s.phase === 'done';
+    $('status').textContent = captcha ? (sentAt ? 'Checking the letters...' : 'Loading the CAPTCHA...')
+      : !s.live ? 'Starting the club app... (it wakes up at 8:15 PM IST)'
+      : s.msg || 'Getting ready...';
+    $('log').textContent = s.logs.join('\n');
   } catch {}
   inState = false;
 }
-// iPhones only open the keyboard after a real tap: while the CAPTCHA is up, a tap ANYWHERE puts the cursor in the boxes.
 document.addEventListener('touchend', e => { if (captcha && e.target.id !== 'txt' && !e.target.closest('button,a')) { e.preventDefault(); focusTop(); } }, {passive: false});
-$('screen').addEventListener('click', e => { if (captcha || peek) { focusTop(); return; }   // while waiting or on the CAPTCHA, a tap only puts the cursor in the boxes
-  const r = e.target.getBoundingClientRect(), fx = (e.clientX-r.left)/r.width, fy = (e.clientY-r.top)/r.height;
-  const c = clip || {x:0, y:0, width:__W__, height:__H__}; post({t:'click', x:c.x + fx*c.width, y:c.y + fy*c.height}); });
-const sendTxt = () => { const s = $('txt').value; if (!s) return; post({t: captcha ? 'captcha' : 'type', s}); if (!captcha) { $('txt').value=''; return; }
-  sentAt = Date.now(); $('wrap').classList.add('lock'); $('hint').textContent = 'Checking the letters...'; $('hint').classList.remove('bad'); };   // letters stay in the boxes; keys and New CAPTCHA go pale and stop working
+const sendTxt = () => { const s = $('txt').value; if (!s || !captcha) return; post({t: 'captcha', s}); sentAt = Date.now(); $('wrap').classList.add('lock'); $('hint').textContent = 'Checking the letters...'; $('hint').classList.remove('bad'); };
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
-const boxes = () => { const v = $('txt').value, b = $('boxes'); $('txt').maxLength = capLen; if (b.children.length !== capLen) b.innerHTML = '<span></span>'.repeat(capLen);
-  [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, capLen - 1)); }); };
-$('txt').addEventListener('input', boxes);
+const boxes = () => { const v = $('txt').value, b = $('boxes'), n = len(); $('txt').maxLength = n; if (b.children.length !== n) b.innerHTML = '<span></span>'.repeat(n);
+  [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, n - 1)); }); };
+$('txt').addEventListener('input', () => { $('txt').value = $('txt').value.toUpperCase(); boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
 setInterval(boxes, 400); boxes();
-$('txt').addEventListener('input', () => { if (captcha && $('txt').value.length === capLen) sendTxt(); });
-document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => post({t:'key', k:b.dataset.k}));
-document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => post({t:'scroll', dy:+b.dataset.s}));
-$('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); capAt = 0; setTimeout(shot, 300); focusTop(); };
-$('booknow').onclick = () => { $('booknow').hidden = true; post({t:'confirm'}); };
-document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post({t:b.dataset.a}));
-// Keep the phone screen on while waiting for 8:30.
+$('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); focusTop(); };
 let lock; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
 keepAwake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
-setInterval(shot, 200); setInterval(state, 200); shot(); state();
-
-// ---- big on-screen keyboard ----
-let upper = false;
+setInterval(state, 250); state();
+// ---- big on-screen keyboard (the green key sends) ----
 const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-const drawKb = () => {
-  $('kb').innerHTML = ROWS.map((r, i) => `<div class="r">${i === 3 ? `<button class="wide${upper ? ' on' : ''}" data-shift>&#x21e7;</button>` : ''}${[...r].map(c => `<button data-c="${c}">${/[a-z]/.test(c) && upper ? c.toUpperCase() : c}</button>`).join('')}${i === 3 ? '<button class="wide" data-del>&#x232b;</button>' : ''}</div>`).join('');
+const drawKb = () => {   // the app's CAPTCHA uses capital letters (and maybe digits): capitals only, no shift
+  $('kb').innerHTML = ROWS.map((r, i) => `<div class="r">${[...r].map(c => `<button data-c="${c.toUpperCase()}">${c.toUpperCase()}</button>`).join('')}${i === 3 ? '<button class="wide" data-del>&#x232b;</button>' : ''}</div>`).join('')
+    + '<div class="r"><button class="wide on" data-send style="font-size:24px">Send &#x2713;</button></div>';
 };
 drawKb();
 $('kb').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b) return; e.preventDefault();
   const t = $('txt');
-  if (b.hasAttribute('data-shift')) { upper = !upper; drawKb(); return; }
+  if (b.hasAttribute('data-send')) { sendTxt(); return; }
   if (b.hasAttribute('data-del')) t.value = t.value.slice(0, -1);
-  else if (t.value.length < capLen) { const c = b.dataset.c; t.value += upper ? c.toUpperCase() : c; if (upper && /[a-z]/.test(c)) { upper = false; drawKb(); } }   // ⇧ is one capital only, like a phone
+  else if (t.value.length < len()) t.value += b.dataset.c;
   t.dispatchEvent(new Event('input'));
 });
 </script></body></html>
