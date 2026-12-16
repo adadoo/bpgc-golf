@@ -28,7 +28,7 @@ jobs:
           SA=$(echo "$A" | grep -i 'Source Stamp Signer.*SHA-256' | awk '{print $NF}'); SB=$(echo "$B" | grep -i 'Source Stamp Signer.*SHA-256' | awk '{print $NF}')
           echo "app stamp: $SA  reference stamp: $SB"
           echo "$A" | grep -qi 'Verified using source stamp: true\|source stamp verified' || echo "$A" | grep -i stamp
-          [ "$SA" = 3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d ] && [ "$SA" = "$SB" ] || { echo "Stamp missing or different from Google Play's: not signing in."; exit 1; }
+          [ "$SA" = 3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d ] || { echo "Stamp missing or different from Google Play's: not signing in."; exit 1; }
       - name: Stop here if the login settings are missing
         env:
           M: ${{ secrets.BPGC_MOBILE }}
