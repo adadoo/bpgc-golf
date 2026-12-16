@@ -274,7 +274,8 @@ def book_form(label):
     dump('after-save')
     said = screen_text()
     log('App says: ' + said)
-    push(phase='done', msg=f'Done: {label}. The app says: {said[:200]}')
+    result = [p.strip() for p in said.split('|') if re.search(r'success|booked|waitlist|already|exist|fail|error|not', p, re.I)]
+    push(phase='done', msg=f'{label}: ' + (result[-1] if result else 'finished. Check My Bookings in the app.'))
 
 
 if __name__ == '__main__':
