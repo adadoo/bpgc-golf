@@ -220,10 +220,61 @@ def main():
     book_form(label)
 
 
+PARTNERS = ['Janardan', 'Shammy']
+
+
+def players():
+    return [e.get_text() for e in d(resourceId=RID('tee_player_tvName'))]
+
+
+def screen_text():
+    try:
+        return ' | '.join(t for t in re.findall(r'text="([^"]+)"', d.dump_hierarchy()) if t.strip())[:400]
+    except Exception:
+        return ''
+
+
+def add_partners():
+    tap('tee_booking_member_add_button', wait=5); time.sleep(2)
+    dump('members-1')
+    for name in PARTNERS:
+        if not d(textContains=name).exists:
+            box = d(className='android.widget.EditText')
+            if box.exists:
+                box.set_text(name); time.sleep(2)
+        if d(textContains=name).exists:
+            d(textContains=name).click(); time.sleep(1)
+            log(f'Picked {name}.')
+        else:
+            log(f'Could not find {name} in the member list.')
+    dump('members-2')
+    for word in ['DONE', 'Done', 'ADD', 'Add', 'OK', 'SELECT', 'Select', 'SUBMIT', 'Submit']:
+        b = d(text=word)
+        if b.exists:
+            b.click(); time.sleep(1.5); break
+    if not el('tee_booking_user_save_button', wait=3):
+        d.press('back'); time.sleep(1.5)
+    dump('form-2')
+    got = players()
+    log('Players now: ' + ', '.join(got))
+    return got
+
+
 def book_form(label):
-    # Filled in once the booking form has been mapped (test run).
-    log('Booking form not automated yet.')
-    push(phase='error', msg='Reached the booking form; finish the booking in your phone app.')
+    got = add_partners()
+    if len(got) < 3:
+        push(phase='error', msg='Could not add Janardan and Shammy. Finish in your phone app now.'); return
+    if MODE == 'test':
+        log('Test run: players added; stopping before SAVE. Nothing booked.')
+        push(phase='done', msg='Test finished: 3 players on the form, stopped before SAVE. Nothing was booked.')
+        return
+    tap('tee_booking_user_save_button')
+    log('SAVE pressed. Waiting for the club...')
+    time.sleep(4)
+    dump('after-save')
+    said = screen_text()
+    log('App says: ' + said)
+    push(phase='done', msg=f'Done: {label}. The app says: {said[:200]}')
 
 
 if __name__ == '__main__':
