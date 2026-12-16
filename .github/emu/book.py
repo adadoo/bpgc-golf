@@ -189,6 +189,7 @@ def main():
     end = t.replace(hour=20, minute=45, second=0, microsecond=0) if MODE != 'test' else now() + timedelta(minutes=12)
     if not open_day(golf):
         log(f'Could not find {golf} in the app.'); push(phase='error', msg=f'The app does not show {golf}. Please book by hand.'); dump('no-day'); return
+    open_time -= timedelta(seconds=15)   # start refreshing early: the club has opened a few seconds before 8:30
     while now() < open_time - timedelta(seconds=1):
         left = (open_time - now()).total_seconds()
         push(phase='waiting', msg=f'Signed in. Waiting for 8:30 PM IST ({int(left // 60)}:{int(left % 60):02d})')
