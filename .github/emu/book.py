@@ -214,10 +214,6 @@ def main():
     push(phase='booking', msg='Letters accepted. Booking...')
     time.sleep(2.5)
     dump('booking-form')
-    if MODE == 'test':
-        log('Test run: reached the booking form. Not booking.')
-        push(phase='done', msg='Test finished: the app reached the booking form. Nothing was booked.')
-        return
     book_form(label)
 
 
