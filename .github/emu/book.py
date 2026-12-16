@@ -152,7 +152,7 @@ def on_captcha():
 
 
 def captcha_loop(label, deadline):
-    push(phase='captcha', session=label, img=captcha_png(), msg='Type the CAPTCHA letters')
+    push(phase='captcha', session=label, img=captcha_png(), capLen=5, msg='Type the CAPTCHA letters')
     log(f'CAPTCHA up for {label}. Waiting for Sham to type it.')
     while now() < deadline:
         c = call('/emu/cmd', timeout=5) or {}

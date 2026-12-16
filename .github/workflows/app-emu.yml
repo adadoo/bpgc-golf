@@ -7,10 +7,13 @@ on:
     branches: [claude/project-thread-skjpwt]
     paths: [.github/emu/steps.txt, .github/emu/run.env]
   workflow_dispatch:
+  workflow_call:          # the nightly booking (wake.yml) calls this with mode: book
+    inputs:
+      mode: { type: string, default: book }
 jobs:
   emu:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Restore saved Google Play token (encrypted)
@@ -77,6 +80,7 @@ jobs:
           sleep 20   # let the freshly booted emulator settle
           adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
           set -a; . .github/emu/run.env; set +a
+          if [ -n "$CALL_MODE" ]; then RUN=book; MODE=$CALL_MODE; fi
           [ "$RUN" = hold ] && exit 0
           if [ "$RUN" = book ]; then OUT=/tmp/report timeout 40m python3 .github/emu/book.py; else python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report; fi
           true
@@ -86,6 +90,7 @@ jobs:
         env:
           BPGC_MOBILE: ${{ secrets.BPGC_MOBILE }}
           BPGC_PASSWORD: ${{ secrets.BPGC_PASSWORD }}
+          CALL_MODE: ${{ inputs.mode }}
         with:
           api-level: 34
           target: google_apis

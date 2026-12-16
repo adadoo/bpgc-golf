@@ -1,23 +1,32 @@
-# Wakes Sham's hosted booking browser before the 8:15 PM IST sign-in.
+# Nightly tee booking with the BPGC Golf app on a free Android emulator.
 # Started at 7:55 PM IST by cron-job.org (reliable) and by GitHub's own schedule (backup, often late).
-# Uses a real browser: Render ignores plain pings to a sleeping free service.
-# Once awake, the server keeps itself awake until 8:50 PM IST. No secrets here.
-name: wake-booking-browsers
+# Books 7 days ahead at 8:30 PM IST: Session 3, else Session 2, else the Session 2 waitlist, 18 holes with
+# Janardan and Shammy. Sham types the app's CAPTCHA on https://bpgc-golf-sham.onrender.com (8:15-8:45 PM IST).
+# No run on Monday nights (the course is closed on Mondays). File name kept: cron-job.org calls wake.yml.
+name: nightly-booking
 on:
   schedule:
-    - cron: '25 14 * * *'   # 7:55 PM IST
-    - cron: '35 14 * * *'   # 8:05 PM IST
+    - cron: '25 14 * * 0,2-6'   # 7:55 PM IST, not Mondays
+    - cron: '35 14 * * 0,2-6'   # 8:05 PM IST (backup)
   workflow_dispatch:
     inputs:
       host:
-        description: Render service name
+        description: (unused, kept for cron-job.org)
         default: bpgc-golf-sham
+concurrency: { group: nightly-booking, cancel-in-progress: false }   # the backup start waits, then finds it is too late
 jobs:
-  wake:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    outputs:
+      go: ${{ steps.c.outputs.go }}
     steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: .github/scripts }
-      - run: npm i --no-save --silent playwright-core@1.49.1
-      - run: node .github/scripts/wake.mjs "${{ inputs.host || 'bpgc-golf-sham' }}"
+      - id: c
+        run: |
+          d=$(TZ=Asia/Kolkata date +%a); m=$(( 10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M) ))
+          if [ "$d" != Mon ] && [ $m -ge $((19*60+30)) ] && [ $m -lt $((20*60+20)) ]; then echo go=yes >> $GITHUB_OUTPUT; else echo "Not booking now ($d, minute $m IST)."; echo go=no >> $GITHUB_OUTPUT; fi
+  book:
+    needs: check
+    if: needs.check.outputs.go == 'yes'
+    uses: ./.github/workflows/app-emu.yml
+    with: { mode: book }
+    secrets: inherit

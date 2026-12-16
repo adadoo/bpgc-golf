@@ -65,7 +65,7 @@ let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0;
 const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const post = a => fetch('/act', {method:'POST', body: JSON.stringify(a)});
-const len = () => capLen > 0 ? capLen : 8;   // boxes to draw (send with the green key if the count is unknown)
+const len = () => capLen > 0 ? capLen : 5;   // the app's CAPTCHA has 5 letters
 let inState = false;
 async function state(){
   if (inState) return; inState = true;
@@ -105,7 +105,7 @@ const sendTxt = () => { const s = $('txt').value; if (!s || !captcha) return; po
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'), n = len(); $('txt').maxLength = n; if (b.children.length !== n) b.innerHTML = '<span></span>'.repeat(n);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, n - 1)); }); };
-$('txt').addEventListener('input', () => { boxes(); if (captcha && capLen > 0 && $('txt').value.length === capLen) sendTxt(); });
+$('txt').addEventListener('input', () => { boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
 setInterval(boxes, 400); boxes();
 $('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); focusTop(); };
 let lock; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
