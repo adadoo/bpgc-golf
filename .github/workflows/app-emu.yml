@@ -16,6 +16,7 @@ jobs:
       - name: Download app (and a reference app, to check Google Play's stamp)
         run: |
           mkdir -p apk ref && curl -sSL -o apkeep https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu && chmod +x apkeep
+          echo "== APKPure versions"; ./apkeep -l -a in.golfez.bpgc -d apk-pure || true
           ./apkeep -a in.golfez.bpgc -d apk-pure -o 'acknowledge_dangers=true,arch=x86_64;arm64-v8a' apk
           ./apkeep -a com.google.android.apps.authenticator2 -d apk-pure -o 'acknowledge_dangers=true' ref
           cd apk && unzip -q -o in.golfez.bpgc*.xapk -d x && cd ../ref && f=$(ls | head -1); case "$f" in *.xapk) unzip -q -o "$f" -d x;; *) mkdir -p x && cp "$f" x/base.apk;; esac
