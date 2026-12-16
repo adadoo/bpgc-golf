@@ -1,4 +1,4 @@
-# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking. (run 7)
+# Map the Tee Time screens (16 Dec): sign in, open Tee Time, look around. Books nothing.
 wait 6
 tapid permission_deny_button
 wait 2
@@ -8,10 +8,10 @@ typeid sign_in_mobile_input BPGC_MOBILE
 typeid sign_in_input_password BPGC_PASSWORD
 back
 tapid sign_in_btn_login
-wait 8
-dump 01-after-login
-wait 8
-dump 02-home
-tap Tee
+wait 10
+tapid ic_tee_time
 wait 6
-dump 03-tee
+dump 01-teetime
+tap Book
+wait 5
+dump 02-book
