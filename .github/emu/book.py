@@ -94,8 +94,8 @@ def start_app():
             tap('sign_in_btn_login'); time.sleep(5)
             continue
         if d(textContains='Update Now').exists:
-            log('The club app wants an update: this copy is old.'); push(phase='error', msg='The club app needs an update. Booking stopped.')
-            sys.exit(1)
+            log('The club app wants an update: this copy is old.'); push(msg='The club app needs an update. Updating it now...')
+            sys.exit(42)   # the workflow downloads the new version and starts again
         time.sleep(1.5)
     dump('start-failed')
     log('Could not open the club app.'); push(phase='error', msg='Could not open the club app. Please book by hand.')
