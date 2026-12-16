@@ -26,6 +26,9 @@ os.makedirs(OUT, exist_ok=True)
 logf = open(os.path.join(OUT, 'book.log'), 'a')
 d = u2.connect()
 d.implicitly_wait(0)
+# A slow emulator sometimes shows "... isn't responding": always choose Wait, in the background.
+d.watcher('anr').when('//*[contains(@text, "isn\'t responding")]').when('//*[@text="Wait"]').click()
+d.watcher.start(0.5)
 
 now = lambda: datetime.now(IST)
 
@@ -129,13 +132,19 @@ def start_app():
 
 # ---------- tee sheet ----------
 def open_day(golf):
-    tap('ic_tee_time', wait=10); time.sleep(1.5)
     day = str(int(golf[-2:]))
-    for _ in range(3):
-        cards = d(resourceId=RID('date'), text=day)
-        if cards.exists:
-            cards.click(); return True
-        d(resourceId=RID('date_Scroll')).swipe('left'); time.sleep(0.5)
+    for _ in range(4):                  # the tee sheet can be slow to appear on a busy emulator: try again
+        tap('ic_tee_time', wait=10)
+        if not el('date_Scroll', wait=10):
+            continue
+        for _ in range(3):
+            cards = d(resourceId=RID('date'), text=day)
+            if cards.exists:
+                cards.click(); return True
+            try:
+                d(resourceId=RID('date_Scroll')).swipe('left'); time.sleep(0.5)
+            except Exception:
+                break
     return False
 
 

@@ -91,7 +91,8 @@ jobs:
           cat > /tmp/emu.sh <<'SH'
           adb install-multiple -r apk/x/*.apk
           pip install -q uiautomator2 && python3 -c "import uiautomator2 as u; d=u.connect(); print('u2 ok', d.info.get('displayWidth'))" || true
-          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true   # the home screen kept freezing; the app doesn't need it
+          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
+          adb shell settings put global hide_error_dialogs 1 || true   # no "isn't responding" pop-ups on the slower 2-CPU machine   # the home screen kept freezing; the app doesn't need it
           sleep 20   # let the freshly booted emulator settle
           adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
           set -a; . .github/emu/run.env; set +a
