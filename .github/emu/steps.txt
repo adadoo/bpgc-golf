@@ -1,4 +1,4 @@
-# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking. (run 2)
+# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking. (run 3)
 wait 6
 tapid permission_deny_button
 wait 2
