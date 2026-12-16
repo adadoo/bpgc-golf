@@ -53,13 +53,12 @@ const shell = inner => `<!doctype html><html lang="en"><head><meta charset="utf-
 function homePage(res) {
   const t = tonight();
   if (live() || (t.mins >= WINDOW[0] && t.mins < WINDOW[1] && !t.monday)) return send(res, 200, viewer, 'text/html; charset=utf-8');
-  const next = t.monday || t.mins >= WINDOW[1] ? (t.wd === 'Sun' ? 'Tuesday' : 'tomorrow') : 'tonight';
-  const nextGolf = next === 'tonight' ? t.golf : addDays(t.date, next === 'Tuesday' ? 9 : 8);
-  return send(res, 200, shell(`<h2>BPGC tee booking: Swaminathan</h2>
-<div class="b">Next booking: <b>${next}, 8:30 PM IST</b>, for <b>${fmtDay(nextGolf)}</b>.<br><br>
-Session 3 (7:11-7:35), else Session 2 (6:39-7:03), else the Session 2 waitlist. 18 holes with Janardan and Shammy.<br><br>
-Open this page after 8:15 PM IST. The club app's CAPTCHA appears here at 8:30; type it and the booking is made.</div>
-<p><small>It is ${t.time.slice(0, 5)} IST, ${t.wd}. No booking on Monday nights (the course is closed on Mondays).</small></p>`), 'text/html; charset=utf-8');
+  const after = t.mins >= WINDOW[1];
+  const msg = t.monday ? 'No booking tonight (Monday).<br>Come back <b>tomorrow at 8:25 PM IST</b>.'
+    : after ? (t.wd === 'Sun' ? 'Come back <b>Tuesday at 8:25 PM IST</b>.' : 'Come back <b>tomorrow at 8:25 PM IST</b>.')
+    : 'Come back <b>today at 8:25 PM IST</b>.';
+  return send(res, 200, shell(`<h2>BPGC tee booking</h2><div class="b" style="font-size:24px;line-height:1.4">${msg}</div>
+<p><small>It is ${t.time.slice(0, 5)} IST, ${t.wd}.</small></p>`), 'text/html; charset=utf-8');
 }
 
 http.createServer(async (req, res) => {
