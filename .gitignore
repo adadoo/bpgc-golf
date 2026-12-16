@@ -1,5 +1,1 @@
-keys.json
-src/
-*.txt
 __pycache__/
-!.github/emu/steps.txt
