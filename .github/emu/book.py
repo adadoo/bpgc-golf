@@ -208,6 +208,9 @@ def main():
         log('The tee sheet never opened.'); push(phase='error', msg='The tee sheet did not open by 8:45. Please check the app.'); return
     if not el('txt_captch', wait=8):
         dump('after-session'); log('No CAPTCHA screen after choosing the session.')
+        if d(textContains='already exist').exists:
+            log('The app says: Booking already exist.')
+            push(phase='error', msg='You already have a booking that day, so the app will not book another.'); return
         push(phase='error', msg='The app did not show the CAPTCHA. Please book by hand.'); return
     if not captcha_loop(label, end):
         push(phase='error', msg='No letters typed by 8:45. Not booked.'); return
