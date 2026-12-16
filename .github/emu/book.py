@@ -180,13 +180,13 @@ def captcha_loop(label, deadline):
 # ---------- main ----------
 def main():
     t = now()
-    golf = os.environ.get('TEST_DATE') if MODE == 'test' else (t + timedelta(days=7)).strftime('%Y-%m-%d')
-    if MODE != 'test' and t.strftime('%a') == 'Mon':
+    golf = os.environ.get('TEST_DATE') if MODE in ('test', 'fulltest') else (t + timedelta(days=7)).strftime('%Y-%m-%d')
+    if MODE == 'book' and t.strftime('%a') == 'Mon':
         log('Monday: no booking tonight (course closed on Mondays).'); push(phase='done', msg='No booking on Monday nights.'); return
     push(phase='starting', golf=golf, session='', msg='Starting the club app...')
     start_app()
-    open_time = t.replace(hour=20, minute=30, second=0, microsecond=0) if MODE != 'test' else now()
-    end = t.replace(hour=20, minute=45, second=0, microsecond=0) if MODE != 'test' else now() + timedelta(minutes=12)
+    open_time = t.replace(hour=20, minute=30, second=0, microsecond=0) if MODE == 'book' else now()
+    end = t.replace(hour=20, minute=45, second=0, microsecond=0) if MODE == 'book' else now() + timedelta(minutes=12)
     if not open_day(golf):
         log(f'Could not find {golf} in the app.'); push(phase='error', msg=f'The app does not show {golf}. Please book by hand.'); dump('no-day'); return
     open_time -= timedelta(seconds=15)   # start refreshing early: the club has opened a few seconds before 8:30
