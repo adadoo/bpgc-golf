@@ -1,0 +1,15 @@
+# Sign-in test (16 Dec): sign in with the GitHub secrets, then record each screen. Dry run without secrets first.
+wait 6
+tapid permission_deny_button
+wait 2
+tapid sign_in_button
+wait 4
+dump 01-login
+typeedit 1 BPGC_MOBILE
+typeedit 2 BPGC_PASSWORD
+dump 02-login-filled
+taplast login
+wait 10
+dump 03-after-login
+wait 10
+dump 04-home
