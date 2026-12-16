@@ -1,4 +1,4 @@
-# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking. (run 6, Google Play)
+# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking. (run 7)
 wait 6
 tapid permission_deny_button
 wait 2

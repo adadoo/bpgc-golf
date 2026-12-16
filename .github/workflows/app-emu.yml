@@ -69,6 +69,7 @@ jobs:
         run: |
           cat > /tmp/emu.sh <<'SH'
           adb install-multiple -r apk/x/*.apk
+          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true   # the home screen kept freezing; the app doesn't need it
           sleep 20   # let the freshly booted emulator settle
           adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
           python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report
@@ -84,6 +85,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           script: bash /tmp/emu.sh
       - name: Encrypted report

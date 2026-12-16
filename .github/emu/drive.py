@@ -73,7 +73,7 @@ def dump(label):
     for n in nodes():
         t, d, i = n.get('text', ''), n.get('content-desc', ''), n.get('resource-id', '')
         if n.get('password') == 'true':
-            t = '(password field)'
+            t = f'(password field, {len(t)} chars)'
         if t or d or (i and not i.startswith('android:')):
             lines.append(f"{i.split('/')[-1]:32} | {t[:80]:40} | {d[:60]:30} | {n.get('class','').split('.')[-1]} {n.get('bounds')}{' click' if n.get('clickable')=='true' else ''}")
     text = '\n'.join(lines)
@@ -133,9 +133,32 @@ for raw in open(sys.argv[1]):
         x, y = center(n)
         adb('shell', 'input', 'tap', str(x), str(y))
         if cmd == 'typeid':
-            time.sleep(0.5)
-            typeval(os.environ.get(arg.split()[1], ''))
+            val = os.environ.get(arg.split()[1], '')
+            for attempt in range(4):
+                time.sleep(0.8)
+                typeval(val)
+                time.sleep(0.8)
+                m = find(pred, tries=3)
+                got = (m.get('text', '') if m is not None else '')
+                hint = m.get('hint', '') if m is not None else ''
+                filled = len(got) >= len(val) and got != hint and 'Mobile Number' not in got and got.strip() != ''
+                log.write(f'  field now has {len(got)} chars (want {len(val)})\n')
+                if filled:
+                    break
+                if m is not None:   # clear and retry
+                    x, y = center(m)
+                    adb('shell', 'input', 'tap', str(x), str(y))
+                    adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END')
+                    for _ in range(len(got) + 2):
+                        adb('shell', 'input', 'keyevent', 'KEYCODE_DEL')
     else:
         log.write('  unknown step\n')
     time.sleep(1)
+# What the app said (toasts don't show in screen dumps): its own log lines
+pid = adb('shell', 'pidof', 'in.golfez.bpgc').strip()
+lc = adb('logcat', '-d', '-v', 'brief', *(['--pid', pid] if pid else []))
+for var in ('BPGC_MOBILE', 'BPGC_PASSWORD'):
+    if os.environ.get(var):
+        lc = lc.replace(os.environ[var], f'({var})')
+open(os.path.join(OUT, 'zz-applog.txt'), 'w').write(lc[-20000:])
 log.close()
