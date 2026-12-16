@@ -53,6 +53,8 @@ jobs:
           echo; echo "## API paths"
           grep -oE '\b[A-Za-z]*[Aa]pi/[A-Za-z0-9/_{}-]+' /tmp/all.txt | sort -u | head -150
           grep -oE '^/?[A-Za-z]+/(Get|Post|Save|Book|Add|Delete|Cancel|Check|Verify|Login|Update)[A-Za-z0-9/_{}-]*$' /tmp/all.txt | sort -u | head -150
+          echo; echo "## Tee paths"
+          grep -iE '^[A-Za-z/]*(tee|book|wait|captcha)[A-Za-z]*/[A-Za-z/]+$|/(Get|Post)[A-Za-z]*(Tee|Book|Wait)' /tmp/all.txt | grep -v '^L' | sort -u | head -60
           echo; echo "## Emulator check context"
           grep -iE 'isemulator|goldfish|ranchu|xposed|frida|isrooted' /tmp/all.txt | cut -c1-160 | sort -u | head -40
           echo; echo "## Captcha / emulator context lines"
@@ -71,7 +73,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash -c 'mkdir -p shots; if ls apk/x/*.apk >/dev/null 2>&1; then adb install-multiple -r apk/x/*.apk; else adb install -r apk/in.golfez.bpgc*.apk; fi; adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1; sleep 25; adb exec-out screencap -p > shots/1-launch.png; sleep 30; adb exec-out screencap -p > shots/2-after-55s.png; (adb shell pidof in.golfez.bpgc && echo APP RUNNING || echo APP NOT RUNNING) | tee shots/status.txt; adb logcat -d | grep -iE "golfez|AndroidRuntime|FATAL|emulator|rooted|integrity|captcha" | tail -150 > shots/logcat.txt; echo ===LOGCAT; cat shots/logcat.txt; echo ===SCREEN-TEXT; adb shell uiautomator dump /sdcard/ui.xml; adb shell cat /sdcard/ui.xml | grep -oE "(text|content-desc|resource-id)=\"[^\"]+\"" ; echo ===END; true'
+          script: bash -c 'mkdir -p shots; if ls apk/x/*.apk >/dev/null 2>&1; then adb install-multiple -r apk/x/*.apk; else adb install -r apk/in.golfez.bpgc*.apk; fi; adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1; sleep 25; adb exec-out screencap -p > shots/1-launch.png; sleep 30; adb exec-out screencap -p > shots/2-after-55s.png; (adb shell pidof in.golfez.bpgc && echo APP RUNNING || echo APP NOT RUNNING) | tee shots/status.txt; adb logcat -d | grep -iE "golfez|AndroidRuntime|FATAL|emulator|rooted|integrity|captcha" | tail -150 > shots/logcat.txt; echo ===LOGCAT; cat shots/logcat.txt; echo ===SCREEN-TEXT; adb shell uiautomator dump /sdcard/ui.xml; adb shell cat /sdcard/ui.xml | grep -oE "(text|content-desc|resource-id)=\"[^\"]+\"" ; adb shell input tap $(adb shell cat /sdcard/ui.xml | grep -oE "Don.t allow[^>]*bounds=\"\[[0-9]+,[0-9]+\]" | grep -oE "[0-9]+,[0-9]+" | tail -1 | tr , " ") ; sleep 15; echo ===SCREEN2; adb shell uiautomator dump /sdcard/ui2.xml; adb shell cat /sdcard/ui2.xml | grep -oE "(text|content-desc|resource-id)=\"[^\"]+\"" | grep -v android: ; echo ===END; true'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
