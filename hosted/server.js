@@ -86,7 +86,7 @@ http.createServer(async (req, res) => {
       if (u.pathname === '/emu/push' && req.method === 'POST') {
         const p = JSON.parse(await body(req) || '{}');
         for (const k of ['phase', 'msg', 'session', 'golf', 'capLen']) if (p[k] !== undefined) emu[k] = p[k];
-        if (p.img) { emu.img = Buffer.from(p.img, 'base64'); emu.imgAt = Date.now(); }
+        if (p.img) { const b = Buffer.from(p.img, 'base64'); if (!emu.img || !b.equals(emu.img)) { emu.img = b; emu.imgAt = Date.now(); } }   // same picture re-sent: no change
         if (p.wrong) emu.wrong++;
         if (p.phase && p.phase !== 'captcha') cmd = null;
         if (p.log) note(p.log);
