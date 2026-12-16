@@ -77,6 +77,7 @@ jobs:
           sleep 20   # let the freshly booted emulator settle
           adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
           set -a; . .github/emu/run.env; set +a
+          [ "$RUN" = hold ] && exit 0
           if [ "$RUN" = book ]; then OUT=/tmp/report timeout 40m python3 .github/emu/book.py; else python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report; fi
           true
           SH
