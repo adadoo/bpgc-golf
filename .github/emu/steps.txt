@@ -1,15 +1,17 @@
-# Sign-in test (16 Dec): sign in with the GitHub secrets, then record each screen. Dry run without secrets first.
+# Sign-in test (16 Dec): sign in with the GitHub secrets, record what follows (OTP?), then open tee booking.
 wait 6
 tapid permission_deny_button
 wait 2
 tapid sign_in_button
-wait 4
-dump 01-login
-typeedit 1 BPGC_MOBILE
-typeedit 2 BPGC_PASSWORD
-dump 02-login-filled
-taplast login
-wait 10
-dump 03-after-login
-wait 10
-dump 04-home
+wait 3
+typeid sign_in_mobile_input BPGC_MOBILE
+typeid sign_in_input_password BPGC_PASSWORD
+back
+tapid sign_in_btn_login
+wait 8
+dump 01-after-login
+wait 8
+dump 02-home
+tap Tee
+wait 6
+dump 03-tee
