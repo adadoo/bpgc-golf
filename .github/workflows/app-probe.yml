@@ -26,9 +26,10 @@ jobs:
           mkdir -p x && unzip -q -o "$f" -d x
           # XAPK holds split APKs: unpack each
           for a in x/*.apk; do [ -f "$a" ] && mkdir -p "x/$(basename $a .apk)" && unzip -q -o "$a" -d "x/$(basename $a .apk)"; done
-          find x -maxdepth 3 | head -80
+          ls x; cat x/manifest.json 2>/dev/null | head -c 3000
       - name: Analyse
         run: |
+          set +e
           cd apk/x
           R=$GITHUB_WORKSPACE/report.md
           {
