@@ -232,25 +232,28 @@ def screen_text():
 
 
 def add_partners():
-    tap('tee_booking_member_add_button', wait=5); time.sleep(2)
-    dump('members-1')
+    tap('tee_booking_member_add_button', wait=5)
+    el('player_table_view_cell_check', wait=8)
     for name in PARTNERS:
-        if not d(textContains=name).exists:
-            box = d(className='android.widget.EditText')
-            if box.exists:
-                box.set_text(name); time.sleep(2)
-        if d(textContains=name).exists:
-            d(textContains=name).click(); time.sleep(1)
-            log(f'Picked {name}.')
-        else:
-            log(f'Could not find {name} in the member list.')
+        done = False
+        for cell in d(resourceId=RID('player_table_view_cell')):
+            try:
+                title = cell.child(resourceId=RID('player_table_view_cell_title')).get_text() or ''
+            except Exception:
+                continue
+            if name.lower() in title.lower():
+                box = cell.child(resourceId=RID('player_table_view_cell_check'))
+                if not box.info.get('checked'):
+                    box.click(); time.sleep(0.4)
+                done = bool(box.info.get('checked'))
+                log(f'Picked {title.split()[0]}.' if done else f'Could not tick {name}.')
+                break
+        if not done:
+            log(f'{name} is not in the favourites list.')
     dump('members-2')
-    for word in ['DONE', 'Done', 'ADD', 'Add', 'OK', 'SELECT', 'Select', 'SUBMIT', 'Submit']:
-        b = d(text=word)
-        if b.exists:
-            b.click(); time.sleep(1.5); break
-    if not el('tee_booking_user_save_button', wait=3):
-        d.press('back'); time.sleep(1.5)
+    tap('score_card_add_member', wait=3)
+    el('tee_booking_user_save_button', wait=5)
+    time.sleep(0.8)
     dump('form-2')
     got = players()
     log('Players now: ' + ', '.join(got))
