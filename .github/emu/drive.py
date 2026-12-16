@@ -25,9 +25,24 @@ def adb(*a, binary=False):
     return r.stdout if binary else r.stdout.decode('utf-8', 'replace')
 
 
+try:
+    import uiautomator2 as u2   # reads the screen even while something animates (the app's live clock)
+    U2 = u2.connect()
+except Exception as e:
+    U2 = None
+
+
 def nodes(retry=3):
-    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
-    x = adb('shell', 'cat', '/sdcard/ui.xml')
+    x = ''
+    if U2 is not None:
+        try:
+            x = U2.dump_hierarchy()
+        except Exception as e:
+            log.write(f'  (u2 dump failed: {e})\n')
+    if not x:
+        adb('shell', 'rm', '-f', '/sdcard/ui.xml')
+        adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+        x = adb('shell', 'cat', '/sdcard/ui.xml')
     try:
         root = ET.fromstring(x[x.index('<'):])
     except Exception as e:

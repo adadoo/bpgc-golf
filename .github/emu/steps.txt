@@ -1,4 +1,4 @@
-# Map the Tee Time screens (16 Dec): sign in, open Tee Time, look around. Books nothing.
+# Map the Tee Time screens (16 Dec): open a published day and a session, up to the CAPTCHA. Books nothing.
 wait 6
 tapid permission_deny_button
 wait 2
@@ -12,6 +12,9 @@ wait 10
 tapid ic_tee_time
 wait 6
 dump 01-teetime
-tap Book
+tap 18
+wait 6
+dump 02-day
+tap Session 3
 wait 5
-dump 02-book
+dump 03-session
