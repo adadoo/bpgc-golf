@@ -82,7 +82,7 @@ async function state(){
       i.src = '/captcha.png?' + imgAt;
     }
     if (s.wrong !== wrong) {   // the app said the letters were wrong: new picture, type again
-      if (wrong) { sentAt = 0; $('wrap').classList.remove('lock'); $('hint').textContent = 'Wrong letters. Type the new ones!'; $('hint').classList.add('bad'); $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+      if (s.wrong > wrong && sentAt) { sentAt = 0; $('wrap').classList.remove('lock'); $('hint').textContent = 'Wrong letters. Type the new ones!'; $('hint').classList.add('bad'); $('txt').value = ''; boxes(); focusTop(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
       wrong = s.wrong;
     }
     if (!captcha) $('screen').hidden = true;
