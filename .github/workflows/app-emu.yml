@@ -1,0 +1,63 @@
+# Runs the BPGC Golf app on a free Android emulator and drives it with .github/emu/steps.txt.
+# Club login comes from the repository secrets BPGC_MOBILE and BPGC_PASSWORD (set by the player).
+# Screens are encrypted (.github/emu/report-pub.pem) before they reach this public log.
+name: app-emu
+on:
+  push:
+    branches: [claude/project-thread-skjpwt]
+    paths: [.github/emu/steps.txt]
+  workflow_dispatch:
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download app (and a reference app, to check Google Play's stamp)
+        run: |
+          mkdir -p apk ref && curl -sSL -o apkeep https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu && chmod +x apkeep
+          ./apkeep -a in.golfez.bpgc -d apk-pure -o 'acknowledge_dangers=true,arch=x86_64;arm64-v8a' apk
+          ./apkeep -a com.google.android.apps.authenticator2 -d apk-pure -o 'acknowledge_dangers=true' ref
+          cd apk && unzip -q -o in.golfez.bpgc*.xapk -d x && cd ../ref && f=$(ls | head -1); case "$f" in *.xapk) unzip -q -o "$f" -d x;; *) mkdir -p x && cp "$f" x/base.apk;; esac
+      - name: Check the app is Google Play's original (refuse to sign in otherwise)
+        run: |
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          A=$($AS verify --verbose --print-certs apk/x/in.golfez.bpgc.apk 2>&1); echo "$A" | grep -iE 'verified|digest|stamp|DN'
+          R=$(ls ref/x/*.apk | grep -v config | head -1); B=$($AS verify --verbose --print-certs "$R" 2>&1); echo "$B" | grep -iE 'stamp'
+          for f in apk/x/*.apk; do $AS verify "$f" >/dev/null || { echo "BAD SIGNATURE $f"; exit 1; }; done
+          SA=$(echo "$A" | grep -i 'Source Stamp Signer.*SHA-256' | awk '{print $NF}'); SB=$(echo "$B" | grep -i 'Source Stamp Signer.*SHA-256' | awk '{print $NF}')
+          echo "app stamp: $SA  reference stamp: $SB"
+          echo "$A" | grep -qi 'Verified using source stamp: true\|source stamp verified' || echo "$A" | grep -i stamp
+          [ -n "$SA" ] && [ "$SA" = "$SB" ] || { echo "Stamp missing or different from Google Play's: not signing in."; exit 1; }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Write emulator script
+        run: |
+          cat > /tmp/emu.sh <<'SH'
+          adb install-multiple -r apk/x/*.apk
+          adb shell monkey -p in.golfez.bpgc -c android.intent.category.LAUNCHER 1
+          python3 .github/emu/drive.py .github/emu/steps.txt /tmp/report
+          true
+          SH
+      - name: Run the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          BPGC_MOBILE: ${{ secrets.BPGC_MOBILE }}
+          BPGC_PASSWORD: ${{ secrets.BPGC_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: bash /tmp/emu.sh
+      - name: Encrypted report
+        if: always()
+        run: |
+          cd /tmp && [ -d report ] || exit 0
+          tar czf r.tgz report && openssl rand -out k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -in r.tgz -out r.enc -pass file:k.bin
+          openssl pkeyutl -encrypt -pubin -inkey $GITHUB_WORKSPACE/.github/emu/report-pub.pem -pkeyopt rsa_padding_mode:oaep -in k.bin -out k.enc
+          echo "===KEY"; base64 -w0 k.enc; echo; echo "===DATA"; base64 -w0 r.enc; echo; echo "===END"
