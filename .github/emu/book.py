@@ -248,6 +248,7 @@ def main():
             log('The app says: Booking already exist.')
             push(phase='error', msg='You already have a booking that day, so the app will not book another.'); return
         push(phase='error', msg='The app did not show the CAPTCHA. Please book by hand.'); return
+    d.watcher.stop()   # from here every bit of CPU goes to the booking (pop-ups are switched off anyway)
     if not captcha_loop(label, end):
         push(phase='error', msg='No letters typed by 8:45. Not booked.'); return
     push(phase='booking', msg='Letters accepted. Booking...')
