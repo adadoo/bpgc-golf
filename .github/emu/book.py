@@ -232,11 +232,16 @@ def main():
         time.sleep(min(10, max(0.2, left - 1)))
     log('Opening the tee sheet...')
     label = None
+    tries, said = 0, time.time() + 5
     while now() < end:
+        tries += 1
+        if time.time() > said:   # every 5 s, note what the app shows, so a late night can be explained
+            shows = 'Tee Time Not Published' if d(textContains='Not Published').exists else 'no sessions yet'
+            log(f'Still waiting: {tries} refreshes, the app shows "{shows}"', push_too=False); said = time.time() + 5
         rs = rows()
         if rs:
             n, cell, label = pick(rs)
-            log('Sessions: ' + ', '.join(f'S{n} {a}' for n, a, _ in rs[:5]))
+            log(f'Sessions (after {tries} refreshes): ' + ', '.join(f'S{n} {a}' for n, a, _ in rs[:5]))
             if n:
                 cell.click(); break
         open_day(golf); time.sleep(0.4)          # not published yet: tap the day again to refresh
