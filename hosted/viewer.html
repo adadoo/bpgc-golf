@@ -54,7 +54,10 @@ body.capmode *{pointer-events:none}body.capmode #wrap.ready:not(.lock) #kb,body.
 body.capmode #more{display:none}
 /* Before the first CAPTCHA: only the countdown */
 body.wait #bar,body.wait #status,body.wait #spin,body.wait #more,body.wait #screen,body.wait #hint{display:none!important}
-body.wait #count{font-size:96px;margin-top:30vh}
+body.wait .wrap{padding-top:10px}body.wait #stage{border:2px solid var(--line);border-radius:10px;background:#fff;height:104px;justify-content:center}
+body.wait #count{font-size:64px;margin:0;line-height:100px}body.wait #count.small{font-size:36px}
+body.wait #txtrow{display:block!important;margin-top:10px}body.wait #kb{display:block;opacity:.35}body.wait #capinfo{display:block}body.wait *{pointer-events:none}
+/* Before the CAPTCHA: the same screen, with the countdown where the picture will be and the keys locked */
 body.quiet #more{display:none}
 </style></head><body>
 <div id="bar"><span id="target">Sham &middot; Session 3, else 2, else 2 waitlist</span><span id="clock">--:--</span></div>
@@ -68,7 +71,7 @@ body.quiet #more{display:none}
 <div id="more"><div id="logh">What the app is doing</div><div id="log"></div></div></div>
 <script>
 const $ = id => document.getElementById(id);
-let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0;
+let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0, firstSent = false;
 const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const post = a => fetch('/act', {method:'POST', body: JSON.stringify(a)});
@@ -85,7 +88,7 @@ async function state(){
       if (captcha) { focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && s.imgAt !== imgAt) {   // a new CAPTCHA picture
       imgAt = s.imgAt; const i = new Image();
-      i.onload = () => { $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
+      i.onload = () => { post({t: 'seen'}); firstSent = false; $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
       i.src = '/captcha.png?' + imgAt;
     }
     if (s.wrong !== wrong) {   // the app said the letters were wrong: new picture, type again
@@ -97,8 +100,11 @@ async function state(){
     $('target').innerHTML = s.session ? `<b>${s.day} &middot; ${s.session}</b>` : `${s.day} &middot; Session 3, else 2, else 2 waitlist`;
     $('wrap').classList.toggle('lock', captcha && !!sentAt);
     const hm = +s.ist.slice(0, 2) * 60 + +s.ist.slice(3, 5), left = 20 * 3600 + 30 * 60 - (hm * 60 + +s.ist.slice(6, 8));
-    $('count').hidden = captcha || !(left > 0 && left <= 1800);
-    $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    const waiting = !captcha && left <= 1800 && left > -900 && !['done', 'error'].includes(s.phase);
+    $('count').hidden = !waiting;
+    $('count').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Opening...';
+    $('count').classList.toggle('small', left <= 0);
+    if (waiting) $('capinfo').innerHTML = `${s.day}<br>Session 3, else 2`;
     $('spin').hidden = !$('count').hidden || s.phase === 'done';
     document.body.classList.toggle('wait', !$('count').hidden);
     document.body.classList.toggle('quiet', !['done', 'error'].includes(s.phase));
@@ -114,7 +120,7 @@ const sendTxt = () => { const s = $('txt').value; if (!s || !captcha) return; po
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'), n = len(); $('txt').maxLength = n; if (b.children.length !== n) b.innerHTML = '<span></span>'.repeat(n);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, n - 1)); }); };
-$('txt').addEventListener('input', () => { boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
+$('txt').addEventListener('input', () => { if (captcha && !firstSent && $('txt').value.length === 1) { firstSent = true; post({t: 'first'}); } boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
 setInterval(boxes, 400); boxes();
 $('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); focusTop(); };
 let lock; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
