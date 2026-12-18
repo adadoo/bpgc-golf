@@ -77,6 +77,8 @@ http.createServer(async (req, res) => {
       const a = JSON.parse(await body(req) || '{}');
       if (a.t === 'captcha' && typeof a.s === 'string' && a.s.length <= 12 && emu.phase === 'captcha') { cmd = { t: 'captcha', s: a.s, at: Date.now() }; note(`Letters typed (${a.s.length}).`); }
       else if (a.t === 'newcap' && emu.phase === 'captcha') { cmd = { t: 'newcap', at: Date.now() }; note('New CAPTCHA asked.'); }
+      else if (a.t === 'seen' && emu.phase === 'captcha') note('CAPTCHA picture showing on your phone.');   // timing only
+      else if (a.t === 'first' && emu.phase === 'captcha') note('First letter typed.');
       return send(res, 200, 'ok');
     }
     // ---- for the emulator (signed) ----

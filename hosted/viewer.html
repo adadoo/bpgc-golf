@@ -71,7 +71,7 @@ body.quiet #more{display:none}
 <div id="more"><div id="logh">What the app is doing</div><div id="log"></div></div></div>
 <script>
 const $ = id => document.getElementById(id);
-let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0;
+let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0, firstSent = false;
 const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const post = a => fetch('/act', {method:'POST', body: JSON.stringify(a)});
@@ -88,7 +88,7 @@ async function state(){
       if (captcha) { focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
     if (captcha && s.imgAt !== imgAt) {   // a new CAPTCHA picture
       imgAt = s.imgAt; const i = new Image();
-      i.onload = () => { $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
+      i.onload = () => { post({t: 'seen'}); firstSent = false; $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
       i.src = '/captcha.png?' + imgAt;
     }
     if (s.wrong !== wrong) {   // the app said the letters were wrong: new picture, type again
@@ -120,7 +120,7 @@ const sendTxt = () => { const s = $('txt').value; if (!s || !captcha) return; po
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendTxt(); } });
 const boxes = () => { const v = $('txt').value, b = $('boxes'), n = len(); $('txt').maxLength = n; if (b.children.length !== n) b.innerHTML = '<span></span>'.repeat(n);
   [...b.children].forEach((e, i) => { e.textContent = v[i] || ''; e.classList.toggle('now', i === Math.min(v.length, n - 1)); }); };
-$('txt').addEventListener('input', () => { boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
+$('txt').addEventListener('input', () => { if (captcha && !firstSent && $('txt').value.length === 1) { firstSent = true; post({t: 'first'}); } boxes(); if (captcha && $('txt').value.length === len()) sendTxt(); });
 setInterval(boxes, 400); boxes();
 $('newcap').onclick = () => { post({t:'newcap'}); $('txt').value = ''; boxes(); focusTop(); };
 let lock; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
