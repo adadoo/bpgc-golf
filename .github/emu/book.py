@@ -20,7 +20,7 @@ RID = lambda x: f'{PKG}:id/{x}'
 IST = timezone(timedelta(hours=5, minutes=30))
 PAGE = os.environ['PAGE'].rstrip('/')
 MODE = os.environ.get('MODE', 'book')
-TOKEN = hmac.new(os.environ['CLUB_PASSWORD'].encode(), b'bpgc-emu', hashlib.sha256).hexdigest()
+TOKEN = hmac.new(os.environ['CLUB_PASSWORD'].encode(), b'emu-relay', hashlib.sha256).hexdigest()
 OUT = os.environ.get('OUT', '/tmp/report')
 os.makedirs(OUT, exist_ok=True)
 logf = open(os.path.join(OUT, 'book.log'), 'a')
