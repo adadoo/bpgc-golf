@@ -6,7 +6,7 @@ Session 2 waitlist, and shows the app's CAPTCHA on Sham's page. Sham types
 the letters there; this script types them into the app and finishes the booking.
 Never reads or solves the CAPTCHA itself.
 
-Env: club login (GitHub secrets), PAGE (booking page URL),
+Env: club login (GitHub secrets), PAGE (booking page URL, from the PAGE_URL secret),
      MODE=book (default) or test (any time; TEST_DATE=YYYY-MM-DD; stops before the final Book).
 """
 import base64, hashlib, hmac, io, json, os, queue, re, sys, threading, time, urllib.request
@@ -18,9 +18,9 @@ import uiautomator2 as u2
 PKG = 'in.golfez.bpgc'
 RID = lambda x: f'{PKG}:id/{x}'
 IST = timezone(timedelta(hours=5, minutes=30))
-PAGE = os.environ.get('PAGE', 'https://bpgc-golf-sham.onrender.com')
+PAGE = os.environ['PAGE'].rstrip('/')
 MODE = os.environ.get('MODE', 'book')
-TOKEN = hmac.new(os.environ['BPGC_PASSWORD'].encode(), b'bpgc-emu', hashlib.sha256).hexdigest()
+TOKEN = hmac.new(os.environ['CLUB_PASSWORD'].encode(), b'emu-relay', hashlib.sha256).hexdigest()
 OUT = os.environ.get('OUT', '/tmp/report')
 os.makedirs(OUT, exist_ok=True)
 logf = open(os.path.join(OUT, 'book.log'), 'a')
@@ -116,8 +116,8 @@ def start_app():
             el('sign_in_button').click(); time.sleep(1.5)
         if el('sign_in_mobile_input'):
             log('Signing in to the club app...')
-            el('sign_in_mobile_input').set_text(os.environ['BPGC_MOBILE'])
-            el('sign_in_input_password').set_text(os.environ['BPGC_PASSWORD'])
+            el('sign_in_mobile_input').set_text(os.environ['CLUB_MOBILE'])
+            el('sign_in_input_password').set_text(os.environ['CLUB_PASSWORD'])
             d.press('back')
             tap('sign_in_btn_login'); time.sleep(5)
             continue

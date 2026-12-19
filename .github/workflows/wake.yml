@@ -12,7 +12,7 @@ on:
     inputs:
       host:
         description: (unused, kept for cron-job.org)
-        default: bpgc-golf-sham
+        default: ''
 concurrency: { group: nightly-booking, cancel-in-progress: false }   # the backup start waits, then finds it is too late
 jobs:
   check:

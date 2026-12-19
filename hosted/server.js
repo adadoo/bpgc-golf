@@ -10,8 +10,8 @@ import fs from 'fs';
 import crypto from 'crypto';
 
 const PORT = process.env.PORT || 10000;
-const KEY = process.env.SWAMINATHAN_PASSWORD || process.env.BPGC_PASSWORD || '';
-const TOKEN = KEY ? crypto.createHmac('sha256', KEY).update('bpgc-emu').digest('hex') : '';
+const KEY = process.env.SWAMINATHAN_PASSWORD || '';
+const TOKEN = KEY ? crypto.createHmac('sha256', KEY).update('emu-relay').digest('hex') : '';
 
 // ---------- time (IST) ----------
 const istParts = (d = new Date()) => {
