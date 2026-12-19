@@ -35,6 +35,7 @@ button.main{background:var(--accent);color:#fff;border-color:var(--accent)}
 #spin{width:56px;height:56px;margin:0 auto 8px;border:6px solid #1f8f3a33;border-top-color:#1f8f3a;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 #spin[hidden],.cap.ready #spin{display:none}
 /* Before 8:30 the club's own (not yet open) page shows, dimmed, under the waiting message. */
+@keyframes capflash{0%,100%{outline:6px solid transparent}50%{outline:6px solid #f5a623}}#screen.flash{animation:capflash .45s 3;outline-offset:4px;border-radius:6px}
 #stage{display:flex;flex-direction:column}#over{order:-1}
 .peek #stage{position:relative}.peek #over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:#000c;color:#fff;border-radius:8px}
 .peek #status{font-size:24px;padding:16px}.peek #spin{border-color:#fff4;border-top-color:#fff}
@@ -71,6 +72,8 @@ body.quiet #more{display:none}
 <div id="more"><div id="logh">What the app is doing</div><div id="log"></div></div></div>
 <script>
 const $ = id => document.getElementById(id);
+// CAPTCHA just arrived: flash the picture 3 times and buzz the phone (Android; iPhones have no web vibration).
+function alertNew() { const el = $('screen'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch (e) {} }
 let capLen = 0, captcha = false, imgAt = 0, wrong = 0, sentAt = 0, firstSent = false;
 const focusTop = () => { $('txt').focus({preventScroll: true}); window.scrollTo(0, 0); };
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -85,10 +88,10 @@ async function state(){
     const nowCap = s.phase === 'captcha';
     if (nowCap !== captcha) { captcha = nowCap; $('wrap').classList.remove('ready'); $('wrap').classList.toggle('cap', captcha); document.body.classList.toggle('capmode', captcha);
       sentAt = 0; $('txt').value = ''; boxes(); $('hint').textContent = ''; $('hint').classList.remove('bad');
-      if (captcha) { focusTop(); if (navigator.vibrate) navigator.vibrate(300); } }
+      if (captcha) focusTop(); }
     if (captcha && s.imgAt !== imgAt) {   // a new CAPTCHA picture
       imgAt = s.imgAt; const i = new Image();
-      i.onload = () => { post({t: 'seen'}); firstSent = false; $('screen').src = i.src; $('screen').hidden = false; $('wrap').classList.add('ready'); focusTop(); };
+      i.onload = () => { post({t: 'seen'}); firstSent = false; $('screen').src = i.src; $('screen').hidden = false; alertNew(); $('wrap').classList.add('ready'); focusTop(); };
       i.src = '/captcha.png?' + imgAt;
     }
     if (s.wrong !== wrong) {   // the app said the letters were wrong: new picture, type again
