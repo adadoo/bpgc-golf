@@ -92,7 +92,7 @@ def dump(label):
         if t or d or (i and not i.startswith('android:')):
             lines.append(f"{i.split('/')[-1]:32} | {t[:80]:40} | {d[:60]:30} | {n.get('class','').split('.')[-1]} {n.get('bounds')}{' click' if n.get('clickable')=='true' else ''}")
     text = '\n'.join(lines)
-    for var in ('BPGC_MOBILE', 'BPGC_PASSWORD'):
+    for var in ('CLUB_MOBILE', 'CLUB_PASSWORD'):
         if os.environ.get(var):
             text = text.replace(os.environ[var], f'({var})')
     open(os.path.join(OUT, f'{label}.txt'), 'w').write(text)
@@ -172,7 +172,7 @@ for raw in open(sys.argv[1]):
 # What the app said (toasts don't show in screen dumps): its own log lines
 pid = adb('shell', 'pidof', 'in.golfez.bpgc').strip()
 lc = adb('logcat', '-d', '-v', 'brief', *(['--pid', pid] if pid else []))
-for var in ('BPGC_MOBILE', 'BPGC_PASSWORD'):
+for var in ('CLUB_MOBILE', 'CLUB_PASSWORD'):
     if os.environ.get(var):
         lc = lc.replace(os.environ[var], f'({var})')
 open(os.path.join(OUT, 'zz-applog.txt'), 'w').write(lc[-20000:])

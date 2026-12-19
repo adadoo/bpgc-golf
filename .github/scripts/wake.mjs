@@ -1,7 +1,7 @@
 // Opens the page in a real browser. Render only wakes a sleeping free service
 // for a browser (its loading page runs JavaScript); plain curl/cron pings don't.
 import { chromium } from 'playwright-core';
-const url = `https://${process.argv[2]}.onrender.com/healthz`;
+const url = `${process.env.PAGE.replace(/\/+$/, '')}/healthz`;   // PAGE comes from the PAGE_URL secret
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const page = await browser.newPage();
 const until = Date.now() + 5 * 60e3;

@@ -65,7 +65,7 @@ jobs:
         env:
           GP_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
           GP_OAUTH: ${{ secrets.GOOGLE_OAUTH_TOKEN }}
-          PASS: ${{ secrets.BPGC_PASSWORD }}
+          PASS: ${{ secrets.CLUB_PASSWORD }}
         run: bash /tmp/getapk.sh
       - name: Save the Google Play token (encrypted) for later runs
         if: env.NEW_TOKEN == '1'
@@ -77,11 +77,14 @@ jobs:
         run: bash /tmp/stamp.sh
       - name: Stop here if the login settings are missing
         env:
-          M: ${{ secrets.BPGC_MOBILE }}
-        run: '[ -n "$M" ] || { echo "Add BPGC_MOBILE and BPGC_PASSWORD in Settings > Secrets > Actions."; exit 1; }'
+          M: ${{ secrets.CLUB_MOBILE }}
+          P: ${{ secrets.PAGE_URL }}
+        run: '[ -n "$M" ] && [ -n "$P" ] || { echo "Add the club login and PAGE_URL in Settings > Secrets > Actions."; exit 1; }'
       - name: Wake the booking page (Render free sleeps; it wakes only for a real browser)
         continue-on-error: true
-        run: npm i --no-save --silent playwright-core@1.49.1 && node .github/scripts/wake.mjs bpgc-golf-sham
+        env:
+          PAGE: ${{ secrets.PAGE_URL }}
+        run: npm i --no-save --silent playwright-core@1.49.1 && node .github/scripts/wake.mjs
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -112,11 +115,12 @@ jobs:
       - name: Run the app
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          BPGC_MOBILE: ${{ secrets.BPGC_MOBILE }}
-          BPGC_PASSWORD: ${{ secrets.BPGC_PASSWORD }}
+          CLUB_MOBILE: ${{ secrets.CLUB_MOBILE }}
+          CLUB_PASSWORD: ${{ secrets.CLUB_PASSWORD }}
           CALL_MODE: ${{ inputs.mode }}
+          PAGE: ${{ secrets.PAGE_URL }}
           GP_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
-          PASS: ${{ secrets.BPGC_PASSWORD }}
+          PASS: ${{ secrets.CLUB_PASSWORD }}
         with:
           api-level: 34
           target: google_apis
