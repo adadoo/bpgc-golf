@@ -170,7 +170,7 @@ for raw in open(sys.argv[1]):
         log.write('  unknown step\n')
     time.sleep(1)
 # What the app said (toasts don't show in screen dumps): its own log lines
-pid = adb('shell', 'pidof', 'in.golfez.bpgc').strip()
+pid = adb('shell', 'pidof', os.environ['APP']).strip()
 lc = adb('logcat', '-d', '-v', 'brief', *(['--pid', pid] if pid else []))
 for var in ('CLUB_MOBILE', 'CLUB_PASSWORD'):
     if os.environ.get(var):
