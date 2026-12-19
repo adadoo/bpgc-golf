@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 import uiautomator2 as u2
 
-PKG = 'in.golfez.bpgc'
+PKG = os.environ['APP']   # the app's ID, from the APP_ID secret
 RID = lambda x: f'{PKG}:id/{x}'
 IST = timezone(timedelta(hours=5, minutes=30))
 PAGE = os.environ['PAGE'].rstrip('/')
