@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Book Sham's tee time in the BPGC Golf app on the emulator.
+"""Book Sham's tee time in the club app on the emulator.
 
 8:30 PM IST: opens the day 7 days ahead, picks Session 3 if it has room for 3, else Session 2, else the
-Session 2 waitlist, and shows the app's CAPTCHA on Sham's page (bpgc-golf-sham.onrender.com). Sham types
+Session 2 waitlist, and shows the app's CAPTCHA on Sham's page. Sham types
 the letters there; this script types them into the app and finishes the booking.
 Never reads or solves the CAPTCHA itself.
 
-Env: BPGC_MOBILE, BPGC_PASSWORD (GitHub secrets), PAGE (booking page URL),
+Env: club login (GitHub secrets), PAGE (booking page URL),
      MODE=book (default) or test (any time; TEST_DATE=YYYY-MM-DD; stops before the final Book).
 """
 import base64, hashlib, hmac, io, json, os, queue, re, sys, threading, time, urllib.request
