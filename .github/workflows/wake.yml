@@ -1,7 +1,7 @@
-# Nightly tee booking with the BPGC Golf app on a free Android emulator.
+# Nightly tee booking with the club app on a free Android emulator.
 # Started at 7:55 PM IST by cron-job.org (reliable) and by GitHub's own schedule (backup, often late).
 # Books 7 days ahead at 8:30 PM IST: Session 3, else Session 2, else the Session 2 waitlist, 18 holes with
-# Janardan and Shammy. Sham types the app's CAPTCHA on https://bpgc-golf-sham.onrender.com (8:15-8:45 PM IST).
+# Janardan and Shammy. Sham types the app's CAPTCHA on Sham's page (8:15-8:45 PM IST).
 # No run on Monday nights (the course is closed on Mondays). File name kept: cron-job.org calls wake.yml.
 name: nightly-booking
 on:

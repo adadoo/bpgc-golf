@@ -1,5 +1,5 @@
-# Runs the BPGC Golf app on a free Android emulator and drives it with .github/emu/steps.txt.
-# Club login comes from the repository secrets BPGC_MOBILE and BPGC_PASSWORD (set by the player).
+# Runs the club app on a free Android emulator and drives it with .github/emu/steps.txt.
+# Club login comes from repository secrets (set by the player).
 # Screens are encrypted (.github/emu/report-pub.pem) before they reach this public log.
 name: app-emu
 on:

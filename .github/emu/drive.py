@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the BPGC Golf app on the emulator from a list of steps (steps.txt).
+"""Drive the club app on the emulator from a list of steps (steps.txt).
 
 Steps, one per line:
   tap <text>        tap the element whose text or description contains <text> (case-insensitive)
